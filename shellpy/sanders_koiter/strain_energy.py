@@ -73,17 +73,13 @@ def strain_energy(shell: Shell,
     for i in range(n_dof):
         for j in range(i, n_dof):
             # Retorna a contribuição quadrática para o par (i, j)
-            eps0_ij, eps1_ij = nonlinear_koiter_strain_components_quadratic_vector(
+            eps0_ij = nonlinear_koiter_strain_components_quadratic_vector(
                 shell.mid_surface_geometry, shell.displacement_expansion, i, j, xi1, xi2)
 
             epsilon0_nl[i, j] = eps0_ij
-            epsilon1_nl[i, j] = eps1_ij
-
             # Forças generalizadas não lineares
-            L0_nl[i, j] = (np.einsum('ijxy, jxy->ixy', C0, eps0_ij, optimize=True) +
-                           np.einsum('ijxy, jxy->ixy', C1, eps1_ij, optimize=True))
-            L1_nl[i, j] = (np.einsum('ijxy, jxy->ixy', C1, eps0_ij, optimize=True) +
-                           np.einsum('ijxy, jxy->ixy', C2, eps1_ij, optimize=True))
+            L0_nl[i, j] = np.einsum('ijxy, jxy->ixy', C0, eps0_ij, optimize=True)
+            L1_nl[i, j] = np.einsum('ijxy, jxy->ixy', C1, eps0_ij, optimize=True)
 
             # Simetria
             if i != j:

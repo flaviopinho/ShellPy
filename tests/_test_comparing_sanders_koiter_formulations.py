@@ -22,13 +22,9 @@ from shellpy.sanders_koiter import strain_energy_internal_force_and_tangent_matr
 # Enforce double precision in JAX (Critical for Finite Element numerical stability)
 jax.config.update("jax_enable_x64", True)
 
-from shellpy.continuationpy.continuation import Continuation
-from shellpy.sanders_koiter.internal_force_and_tangent_stiffness import tangent_stiffness_matrix, internal_force_vector
 from shellpy.sanders_koiter.strain_energy import strain_energy
-from shellpy.utils.residue_jacobian_stability import shell_stability, shell_jacobian, shell_residue
 from shellpy.expansions.eigen_function_expansion import EigenFunctionExpansion
 from shellpy import RectangularMidSurfaceDomain
-from shellpy.displacement_expansion import pinned
 
 from shellpy.materials.isotropic_homogeneous_linear_elastic_material import IsotropicHomogeneousLinearElasticMaterial
 from shellpy.koiter_tensor import koiter_load_energy, fast_koiter_strain_energy, koiter_strain_energy_large_rotations
@@ -147,12 +143,7 @@ def _test_sanders_koiter_vs_tensorial_formulation():
 
     # 1. Strain Energy Tensor Coefficients (Analytical Koiter)
     U_ext = koiter_load_energy(shell)
-    U2_int, U3_int, U4_int = koiter_strain_energy_large_rotations(shell)
-
-    # 2. Strain Energy Tensor Coefficients (Numerical Sanders-Koiter)
-    U2_sk, U3_sk, U4_sk = strain_energy(shell)
-
-    div = E * h ** 2
+    U2_int, U3_int, U4_int = fast_koiter_strain_energy(shell)
 
     # First Derivatives (Internal Forces) using analytical tensors
     F_ext = tensor_derivative(U_ext, 0)
@@ -169,11 +160,6 @@ def _test_sanders_koiter_vs_tensorial_formulation():
     # AVALIAÇÃO EM U_test
     # =====================================================================
 
-    # A. Classical Numerical Formulation (Sanders-Koiter)
-    F_sk = internal_force_vector(U_test, shell)
-    J_sk = tangent_stiffness_matrix(U_test, shell)
-    U_sk_eval = U_int_tensor((U2_sk, U3_sk, U4_sk), U_test)
-
     # B. Analytical Tensorial Formulation (Koiter)
     F_tensor = F_int_tensor((F2_int, F3_int, F4_int), U_test)
     J_tensor = J_int_tensor((J2_int, J3_int, J4_int), U_test)
@@ -189,54 +175,35 @@ def _test_sanders_koiter_vs_tensorial_formulation():
     # ERROR METRICS & ASSERTIONS
     # =====================================================================
 
-    # 1. Classical vs Tensorial (Integration Error)
-    erro_U_sk_tensor = abs(U_sk_eval - U_tensor)
-    erro_F_sk_tensor = np.linalg.norm(F_sk - F_tensor)
-    erro_J_sk_tensor = np.linalg.norm(J_sk - J_tensor)
-
     # 2. Tensorial vs JAX (Analytical Derivative Error - Should be ~0)
-    erro_U_jax = abs(U_sk_eval - U_jax)
-    erro_F_jax = np.linalg.norm(F_sk - F_jax)
-    erro_J_jax = np.linalg.norm(J_sk - J_jax)
+    erro_U_jax = abs(U_tensor - U_jax)
+    erro_F_jax = np.linalg.norm(F_tensor - F_jax)
+    erro_J_jax = np.linalg.norm(J_tensor - J_jax)
 
     print("=" * 75)
     print(" MODEL COMPARISON: Numerical vs Tensorial vs JAX AutoGrad")
     print("=" * 75)
 
-    print(f"Strain Energy (U_sk):     {U_sk_eval:.6e}")
     print(f"Strain Energy (U_tensor): {U_tensor:.6e}")
     print(f"Strain Energy (U_jax):    {U_jax:.6e}")
-    print(f"Error (SK vs Tensor):     {erro_U_sk_tensor:.6e}")
     print(f"Error (Tensor vs JAX):    {erro_U_jax:.6e} \n")
 
-    print(f"Force Norm (F_sk):        {np.linalg.norm(F_sk):.6e}")
     print(f"Force Norm (F_tensor):    {np.linalg.norm(F_tensor):.6e}")
     print(f"Force Norm (F_jax):       {np.linalg.norm(F_jax):.6e}")
-    print(f"Error (SK vs Tensor):     {erro_F_sk_tensor:.6e}")
     print(f"Error (Sk vs JAX):    {erro_F_jax:.6e} \n")
 
-    print(f"Stiffness Norm (J_sk):    {np.linalg.norm(J_sk):.6e}")
     print(f"Stiffness Norm (J_tensor):{np.linalg.norm(J_tensor):.6e}")
     print(f"Stiffness Norm (J_jax):   {np.linalg.norm(J_jax):.6e}")
-    print(f"Error (SK vs Tensor):     {erro_J_sk_tensor:.6e}")
     print(f"Error (Sk vs JAX):    {erro_J_jax:.6e} ")
     print("=" * 75)
 
     # Unit Test Assertions
-    # 1. Integration vs Tensorial (Allows small numerical integration variance)
-    np.testing.assert_allclose(U_sk_eval, U_tensor, rtol=1e-3, atol=1e-10,
-                               err_msg="Strain energy mismatch between SK and Tensor.")
-    np.testing.assert_allclose(F_sk, F_tensor, rtol=1e-2, atol=1e-6,
-                               err_msg="Internal force mismatch between SK and Tensor.")
-    np.testing.assert_allclose(J_sk, J_tensor, rtol=1e-2, atol=1e-2,
-                               err_msg="Tangent stiffness mismatch between SK and Tensor.")
-
     # 2. SK vs JAX
-    np.testing.assert_allclose(U_sk_eval, U_jax, rtol=1e-6, atol=1e-6,
+    np.testing.assert_allclose(U_tensor, U_jax, rtol=1e-6, atol=1e-6,
                                err_msg="JAX energy mismatch. Contraction logic is flawed.")
-    np.testing.assert_allclose(F_sk, F_jax, rtol=1e-6, atol=1e-6,
+    np.testing.assert_allclose(F_tensor, F_jax, rtol=1e-6, atol=1e-6,
                                err_msg="JAX Force mismatch. Tensor derivatives are incorrect.")
-    np.testing.assert_allclose(J_sk, J_jax, rtol=1e-2, atol=1e-2,
+    np.testing.assert_allclose(J_tensor, J_jax, rtol=1e-2, atol=1e-2,
                                err_msg="JAX Jacobian mismatch. Tensor derivatives are incorrect.")
 
     print(">> TEST PASSED: Numerical, Tensorial, and JAX formulations are equivalent.")

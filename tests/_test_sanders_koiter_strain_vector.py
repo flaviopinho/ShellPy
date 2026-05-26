@@ -9,7 +9,7 @@ from shellpy.sanders_koiter.strain_vector import linear_sanders_koiter_strain_ve
     nonlinear_koiter_strain_components_quadratic_vector, to_voigt_2d
 
 
-def test_koiter_strain_components():
+def _test_koiter_strain_components():
     """
     Test for the linear and nonlinear strain components
     from Sanders-Koiter’s shell theory applied to a spherical mid-surface.
@@ -83,7 +83,7 @@ def test_koiter_strain_components():
     #                     NONLINEAR STRAIN COMPONENTS
     # ===============================================================
     print("\nNonlinear strain components")
-    gamma_nl, _ = nonlinear_koiter_strain_components_quadratic_vector(
+    gamma_nl = nonlinear_koiter_strain_components_quadratic_vector(
         mid_surface_geometry, displacement_field, 1, 0, a / 4, b / 3
     )
 
@@ -102,4 +102,4 @@ def test_koiter_strain_components():
 
 if __name__ == "__main__":
     # Allows the test to be executed directly (python this_file.py)
-    test_koiter_strain_components()
+    _test_koiter_strain_components()

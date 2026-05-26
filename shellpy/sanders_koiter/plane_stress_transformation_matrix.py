@@ -25,18 +25,7 @@ def plane_stress_transformation_matrix(mid_surface_geometry: MidSurfaceGeometry,
     """
     Computes the 3x3 transformation matrix in Voigt notation to map strains
     from the shell frame (curvilinear) to the material frame (local orthogonal).
-
-    Parameters:
-    -----------
-    mid_surface_geometry : MidSurfaceGeometry
-        Geometric definition of the shell mid-surface.
-    position : tuple
-        Coordinates (xi1, xi2, xi3) where the matrix is evaluated.
-
-    Returns:
-    --------
-    transformation_matrix_voigt : np.ndarray
-        A 3x3 matrix relating Voigt strain vectors: eps_material = T * eps_shell.
+    Evaluated purely at the mid-surface.
     """
     xi1 = position[0]
     xi2 = position[1]
@@ -70,19 +59,14 @@ def plane_stress_transformation_matrix(mid_surface_geometry: MidSurfaceGeometry,
 
     # Material base orientation tensor
     material_base = np.stack((e1_material, e2_material, e3_material), axis=0)
-
-    # Account for shell thickness shifting (Shifter Tensor / Parallel Surface mapping)
-    inverse_shift_tensor_extended = mid_surface_geometry.shifter_tensor_inverse_extended(xi1, xi2, xi3)
-    inverse_shift_tensor_extended = inverse_shift_tensor_extended.reshape((3, 3) + xi1.shape + (xi3.shape[-1],))
-
     reciprocal_base = np.stack(reciprocal_base, axis=0)
 
-    # --- 3D Tensor Transformation ---
-    # Computes the mapping between frames for a full 3rd-order tensor
-    transformation_matrix_3d = np.einsum('ik...,lj...z, lk...->ij...z',
-                                         material_base,
-                                         inverse_shift_tensor_extended,
-                                         reciprocal_base)
+    # --- 3D Tensor Transformation (Mid-surface only) ---
+    # Maps the material base directly onto the reciprocal base, assuming shifter tensor is Identity.
+    transformation_matrix_3d = np.einsum('ik..., jk... -> ij...', material_base, reciprocal_base)
+
+    # Broadcast the result along the xi3 dimension to preserve expected shape
+    transformation_matrix_3d = np.repeat(transformation_matrix_3d[..., None], xi3.shape[-1], axis=-1)
 
     # Extract the 2x2 in-plane components for the Plane Stress assumption
     transformation_matrix_2d = transformation_matrix_3d[0:2, 0:2, ...]
@@ -107,11 +91,7 @@ def plane_stress_transformation_matrix_local(mid_surface_geometry: MidSurfaceGeo
     """
     Similar to plane_stress_transformation_matrix, but includes a local rotation
     angle 'alpha' (e.g., for fiber orientation in laminate composites).
-
-    Parameters:
-    -----------
-    alpha : float or np.ndarray
-        Fiber orientation angle in radians.
+    Evaluated purely at the mid-surface.
     """
     xi1 = np.atleast_2d(xi1)
     xi2 = np.atleast_2d(xi2)
@@ -143,17 +123,11 @@ def plane_stress_transformation_matrix_local(mid_surface_geometry: MidSurfaceGeo
     e3_material_rot = np.repeat(e3_material[..., None], xi3.shape[-1], axis=-1)
 
     material_base = np.stack((e1_material_rot, e2_material_rot, e3_material_rot), axis=0)
-
-    inverse_shift_tensor_extended = mid_surface_geometry.shifter_tensor_inverse_extended(xi1, xi2, xi3)
-    inverse_shift_tensor_extended = inverse_shift_tensor_extended.reshape((3, 3) + xi1.shape + (xi3.shape[-1],))
-
     reciprocal_base = np.stack(reciprocal_base, axis=0)
 
-    # Complete 3D transformation with rotation
-    transformation_matrix_3d = np.einsum('ik...z,lj...z, lk...->ij...z',
-                                         material_base,
-                                         inverse_shift_tensor_extended,
-                                         reciprocal_base)
+    # Complete 3D transformation with rotation (Mid-surface only)
+    # The `z` dimension is already handled through the rotated base arrays
+    transformation_matrix_3d = np.einsum('ik...z, jk... -> ij...z', material_base, reciprocal_base)
 
     # Extract 2x2 in-plane component
     transformation_matrix_2d = transformation_matrix_3d[0:2, 0:2, ...]

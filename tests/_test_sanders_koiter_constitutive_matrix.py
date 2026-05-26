@@ -2,6 +2,7 @@ import numpy as np
 from shellpy import MidSurfaceGeometry, xi1_, xi2_
 import sympy as sym
 
+from shellpy.koiter_tensor.constitutive_tensor_koiter import plane_stress_constitutive_tensor_for_koiter_theory
 from shellpy.materials.isotropic_homogeneous_linear_elastic_material import IsotropicHomogeneousLinearElasticMaterial
 from shellpy.sanders_koiter.plane_stress_constitutive_matrix_in_material_frame import \
     constitutive_matrix_in_material_frame
@@ -30,9 +31,30 @@ def _test_constitutive_matrix_for_sanders_koiter():
     print("\n Constitutive matrix")
     print(C)
 
-    C_ext_expected = np.array([[4.58787362600000, 1.48741455400000, 0.944965324800000],
-                               [1.48741455300000, 4.42146504000000, 0.927669433400000],
-                               [0.944965324800000, 0.927669433500000, 1.70287786000000]])
+    C_tensor = plane_stress_constitutive_tensor_for_koiter_theory(mid_surface, material, xi1, xi2, xi3)
+
+    mapa_voigt = {
+        (0, 0): 0,  # 11
+        (1, 1): 1,  # 22
+        (0, 1): 2, (1, 0): 2  # 12
+    }
+
+    # Inicializar uma matriz 6x6 para receber as componentes do tensor
+    C_ext_expected = np.zeros((3, 3))
+
+    # Assumindo que C_tensor é tridimensional no espaço físico, logo shape (3, 3, 3, 3)
+    # Caso seja um tensor de casca puramente 2D (2,2,2,2), os loops devem ir apenas até 2
+    dim = C_tensor.shape[0]
+
+    for i in range(dim):
+        for j in range(dim):
+            for k in range(dim):
+                for l in range(dim):
+                    m = mapa_voigt[(i, j)]
+                    n = mapa_voigt[(k, l)]
+                    C_ext_expected[m, n] = C_tensor[i, j, k, l]
+
+    print(C_ext_expected)
 
     assert np.allclose(
         C, C_ext_expected, rtol=1e-7, atol=1e-7

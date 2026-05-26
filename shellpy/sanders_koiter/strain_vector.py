@@ -106,44 +106,5 @@ def nonlinear_koiter_strain_components_quadratic_vector(mid_surface_geometry: Mi
     # This represents the Green-Lagrange strain contribution for large rotations.
     gamma_nl = 0.5 * np.einsum('pi...,ia...,pb...->ab...', G_contra, dcu1, dcu2)
 
-    # --- 4. Nonlinear Curvature Components (rho_nl) ---
-    # Raising indices of the first covariant derivatives
-    dcu1_contra = np.einsum('mi...,i...->m...', G_contra, dcu1)
-    dcu2_contra = np.einsum('mi...,i...->m...', G_contra, dcu2)
-
-    # Auxiliary vectors 'mu' for the rotation approximation
-    mu1_lin = np.array([-dcu1_contra[2, 0],
-                        -dcu1_contra[2, 1],
-                        dcu1_contra[0, 0] + dcu1_contra[1, 1] + 1.0])
-
-    mu2_lin = np.array([-dcu2_contra[2, 0],
-                        -dcu2_contra[2, 1],
-                        dcu2_contra[0, 0] + dcu2_contra[1, 1] + 1.0])
-
-    # Nonlinear part of the rotation vector cross product
-    mu_nlin = np.array([
-        dcu1_contra[1, 0] * dcu2_contra[2, 1] - dcu1_contra[2, 0] * dcu2_contra[1, 1],
-        dcu1_contra[2, 0] * dcu2_contra[0, 1] - dcu1_contra[0, 0] * dcu2_contra[2, 1],
-        dcu1_contra[0, 0] * dcu2_contra[1, 1] - dcu1_contra[1, 0] * dcu2_contra[0, 1]
-    ])
-
-    C = mid_surface_geometry.christoffel_symbols(xi1, xi2)
-    K = mid_surface_geometry.curvature_tensor_mixed_components(xi1, xi2)
-
-    # Combining nonlinear rho parcels:
-    # 1. Christoffel contribution to rotation change
-    rho_nl1 = - np.einsum('gab...,g...->ab...', C[:, 0:2], mu_nlin)
-
-    # 2. Coupling between linear rotation and out-of-plane curvature change
-    rho_nl3 = -0.5 * (np.einsum('ik...,k...,iab...->ab...', G_contra, mu1_lin, ddcu2) +
-                      np.einsum('ik...,k...,iab...->ab...', G_contra, mu2_lin, ddcu1))
-
-    # 3. Sanders-type correction for the nonlinear membrane part
-    f1 = np.einsum('sa...,bs...->ab...', K, gamma_nl)
-    f2 = np.einsum('sb...,as...->ab...', K, gamma_nl)
-    rho_nl4 = - 0.5 * (f1 + f2)
-
-    rho_nl = rho_nl1 + rho_nl3 + rho_nl4
-
     # --- 5. Return in Voigt Notation ---
-    return to_voigt_2d(gamma_nl), to_voigt_2d(rho_nl)
+    return to_voigt_2d(gamma_nl)

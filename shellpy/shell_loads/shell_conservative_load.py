@@ -94,3 +94,30 @@ class LoadCollection:
 
     def add_load(self, load):
         self.loads.append(load)
+
+
+class SelfWeight:
+    """
+    Representa o peso próprio da casca (Gravity Load).
+    A força é aplicada em toda a extensão do domínio geométrico.
+    """
+
+    def __init__(self, gamma: float, direction=None):
+        """
+        :param gamma: Peso específico do material (N/m³). (Por exemplo: rho * g)
+        :param direction: Vetor 3D indicando a direção global da gravidade.
+                          Se não for passado, o padrão é Z negativo: [0, 0, -1].
+        """
+        self.gamma = gamma
+
+        # Configura o vetor de direção
+        if direction is None:
+            self.direction = np.array([[0.0], [0.0], [-1.0]])
+        else:
+            self.direction = np.array(direction).reshape(3, 1)
+
+        # Normaliza o vetor para garantir que atue apenas como direção
+        norm = np.linalg.norm(self.direction)
+        if norm > 0:
+            self.direction = self.direction / norm
+

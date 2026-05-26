@@ -95,7 +95,6 @@ class Continuation2:
                 escalas[escalas == 0] = 1.0
 
                 # 3. Divide cada linha da matriz e do vetor pelo seu respectivo fator
-                # O 'np.newaxis' permite que o NumPy divida as colunas corretamente (broadcasting)
                 J_cond = J_aug / escalas[:, np.newaxis]
                 rhs_cond = rhs / escalas
                 # ========================================================
@@ -120,7 +119,7 @@ class Continuation2:
             if not converged:
                 h /= 2
                 print(f"-------- Corretor nao convergiu (passo {cont}). Reducao de passo para {h:e}. --------")
-                continue  # Reinicia o while sem incrementar 'cont' e recalculando 'v' com o novo 'h'
+                continue
 
             # A partir daqui, o passo foi um sucesso
             cont += 1
@@ -164,7 +163,7 @@ class Continuation2:
         # A matriz tem dimensão n x (n+1). Computar a tangente via QR:
         Q, R = scipy.linalg.qr(jacobian.T, mode='full')
 
-        # SUBSTITUÍDO: Evita o 'overflow' pegando apenas o sinal do determinante
+        # Evita o 'overflow' pegando apenas o sinal do determinante
         sign_Q, _ = np.linalg.slogdet(Q)
         sign_R, _ = np.linalg.slogdet(R[:n, :])
 
@@ -175,15 +174,69 @@ class Continuation2:
             t = self._ensure_parameter_progress(jacobian, t)
 
         if determine_f:
-            # Retornamos apenas o sinal para a busca do ponto de bifurcação
-            # (Isso transforma a interpolação secante em uma bisseção estável)
             return t, sign_f
         else:
             return t
 
-    # (Os métodos determining_bifurcation_point, determining_branch_point,
-    # branch_switching, save_results e etc permanecem inalterados ou podem
-    # ser refatorados da mesma forma no futuro se houver gargalos neles).
+    def determining_bifurcation_point(self, u_a, u_b, branch_name):
+        """Encontra uma aproximação do ponto exato de bifurcação por bisseção."""
+        u_l = u_a.copy()
+        u_r = u_b.copy()
+        tol = self.parameters.get('tol_rank', 1e-5)
+
+        for _ in range(40):  # Limite de iterações da bisseção
+            u_m = (u_l + u_r) / 2.0
+
+            J_m = self.model['jacobian'](u_m, self.model)
+            stab_m, _ = self.model['stability_check'](u_m, J_m, self.model)
+
+            if np.linalg.norm(u_r - u_l) < tol:
+                break
+
+            J_a = self.model['jacobian'](u_l, self.model)
+            stab_a, _ = self.model['stability_check'](u_l, J_a, self.model)
+
+            if stab_a * stab_m < 0:
+                u_r = u_m
+            else:
+                u_l = u_m
+
+        # Calcula e salva as propriedades do ponto final encontrado
+        J_m = self.model['jacobian'](u_m, self.model)
+        t_m = self.tangent_vector(J_m)
+        stab_m, tipo_bif = self.model['stability_check'](u_m, J_m, self.model)
+        self.save_results(branch_name, u_m, t_m, stab_m, tipo_bif or "BIF", -1)
+        return u_m
+
+    def determining_branch_point(self, u_a, u_b, branch_name):
+        """Encontra uma aproximação do ponto exato de ramificação (limit point) por bisseção."""
+        u_l = u_a.copy()
+        u_r = u_b.copy()
+        tol = self.parameters.get('tol_rank', 1e-5)
+
+        J_a = self.model['jacobian'](u_l, self.model)
+        t_a = self.tangent_vector(J_a)
+
+        for _ in range(40):
+            u_m = (u_l + u_r) / 2.0
+
+            J_m = self.model['jacobian'](u_m, self.model)
+            t_m = self.tangent_vector(J_m)
+
+            if np.linalg.norm(u_r - u_l) < tol:
+                break
+
+            if np.dot(t_a, t_m) < 0:
+                u_r = u_m
+            else:
+                u_l = u_m
+
+        # Calcula e salva as propriedades do ponto final encontrado
+        J_m = self.model['jacobian'](u_m, self.model)
+        t_m = self.tangent_vector(J_m)
+        stab_m, _ = self.model['stability_check'](u_m, J_m, self.model)
+        self.save_results(branch_name, u_m, t_m, stab_m, "BPS", -1)
+        return u_m
 
     def save_results(self, branch_name, u, t_u, stability_u, point_type, cont):
         if branch_name not in self.branches:

@@ -11,14 +11,17 @@ import matplotlib.pyplot as plt
 import sympy as sym
 import numpy as np
 
+import jax
+import jax.numpy as jnp
+
+jax.config.update("jax_enable_x64", True)
+
 from shellpy.continuationpy.continuation import Continuation
-from shellpy.fsdt6 import load_energy
-from shellpy.fsdt7_eas.EAS_expansion import EasExpansion
-from shellpy.fsdt7_eas.internal_force_vector import internal_force_vector
-from shellpy.fsdt7_eas.tangent_stiffness_matrix import tangent_stiffness_matrix
-from shellpy.utils.residue_jacobian_stability import shell_stability
+from shellpy.koiter_tensor import koiter_load_energy, fast_koiter_strain_energy
+from shellpy.sanders_koiter import strain_energy_internal_force_and_tangent_matrix_jax
+from shellpy.utils.residue_jacobian_stability import shell_residue, shell_jacobian, shell_stability
 # Import custom modules related to shell analysis
-from shellpy.displacement_expansion import simply_supported, SSSS_fsdt6  # Defines simply supported boundary conditions
+from shellpy.displacement_expansion import simply_supported  # Defines simply supported boundary conditions
 from shellpy.expansions.eigen_function_expansion import \
     EigenFunctionExpansion  # Eigenfunction expansion for displacements
 from shellpy.materials.isotropic_homogeneous_linear_elastic_material import IsotropicHomogeneousLinearElasticMaterial
@@ -31,12 +34,21 @@ from shellpy.midsurface_geometry import MidSurfaceGeometry, xi1_, \
     xi2_  # Defines the mid-surface geometry and coordinate system
 
 
-def residuo1(u, shell, eas_field, F_ext, nx, ny, nz):
-    return internal_force_vector(u[0:-1], shell, eas_field, nx, ny, nz) + F_ext * u[-1]
+# =========================================================================
+# WRAPPERS PARA O JAX
+# =========================================================================
+def residuo1(x, jax_func, F_ext):
+    u_dof = jnp.array(x[0:-1])
+    p = x[-1]
+    _, F_int_jax, _ = jax_func(u_dof)
+    F_int_np = np.array(F_int_jax)
+    return F_int_np + F_ext * p
 
 
-def jacobian1(u, shell, eas_field, F_ext, nx, ny, nz):
-    J_int = tangent_stiffness_matrix(u[0:-1], shell, eas_field, nx, ny, nz)
+def jacobian1(x, jax_func, F_ext):
+    u_dof = jnp.array(x[0:-1])
+    _, _, K_tan_jax = jax_func(u_dof)
+    J_int = np.array(K_tan_jax)
     return np.hstack((J_int, F_ext[:, np.newaxis]))
 
 
@@ -106,7 +118,7 @@ def plot_shell(shell, u):
         ax = fig.add_subplot(1, 2, 1)  # First subplot (not used)
         ax = fig.add_subplot(1, 2, 2, projection='3d')  # Second subplot (3D plot)
 
-        data = np.loadtxt("../EngineeringStructures113674/shallow_sphere_abaqus.txt", delimiter=";")
+        data = np.loadtxt("shallow_sphere_abaqus.txt", delimiter=";")
 
         xx = -data[:, 0]
         yy = data[:, 1] / 0.001
@@ -142,6 +154,7 @@ def plot_shell(shell, u):
 
 
 if __name__ == "__main__":
+
     # Define shell parameters
     R = 1  # Radius of curvature
     a = 0.1  # Length in the x-direction
@@ -153,31 +166,42 @@ if __name__ == "__main__":
     E = 206E9  # Young's modulus
     nu = 0.3  # Poisson's ratio
 
-    nx, ny, nz = 8, 8, 4
-
     # Define external concentrated force at the center of the shell
     load = ConcentratedForce(0, 0, -1, a / 2, b / 2)
 
     # Define the rectangular domain representing the mid-surface of the shell
     rectangular_domain = RectangularMidSurfaceDomain(0, a, 0, b)
 
-    modes = 6
     # Define the expansion size for displacement fields
-    expansion_size = {"u1": (modes, modes),  # Number of modes for in-plane displacement u1
-                      "u2": (modes, modes),  # Number of modes for in-plane displacement u2
-                      "u3": (modes, modes),  # Number of modes for transverse displacement u3
-                      "v1": (modes, modes),  # Number of modes for in-plane displacement v1
-                      "v2": (modes, modes),  # Number of modes for in-plane displacement v2
-                      "v3": (modes, modes)}  # Number of modes for transverse displacement v3
+    expansion_size = {"u1": (3, 3),  # Number of modes for in-plane displacement u1
+                      "u2": (3, 3),  # Number of modes for in-plane displacement u2
+                      "u3": (2, 2)}  # Number of modes for transverse displacement u3
 
     # Set boundary conditions (simply supported case)
-    boundary_conditions = SSSS_fsdt6
+    boundary_conditions = simply_supported
+
+    # Define mode mappings for the displacement field expansion
+    mapping = []
+    modes_xi1 = [2 + 2, 3 + 2, 6 + 2, 7 + 2, 10 + 2, 11 + 2]
+    modes_xi2 = [1, 3, 5, 7, 9, 11]
+    for i in range(expansion_size["u1"][0]):
+        for j in range(expansion_size["u1"][1]):
+            mapping.append(("u1", modes_xi1[i], modes_xi2[j]))
+
+    modes_xi1 = [1, 3, 5, 7, 9, 11]
+    modes_xi2 = [2 + 2, 3 + 2, 6 + 2, 7 + 2, 10 + 2, 11 + 2]
+    for i in range(expansion_size["u2"][0]):
+        for j in range(expansion_size["u2"][1]):
+            mapping.append(("u2", modes_xi1[i], modes_xi2[j]))
+
+    modes_xi1 = [1, 3, 5, 7, 9, 11]
+    modes_xi2 = [1, 3, 5, 7, 9, 11]
+    for i in range(expansion_size["u3"][0]):
+        for j in range(expansion_size["u3"][1]):
+            mapping.append(("u3", modes_xi1[i], modes_xi2[j]))
 
     # Define the displacement field expansion using eigenfunctions
-    displacement_field = EigenFunctionExpansion(expansion_size, rectangular_domain, boundary_conditions)
-
-    eas_field = EasExpansion({"eas": (modes, modes)}, rectangular_domain,
-                             {"eas": {"xi1": ("F", "F"), "xi2": ("F", "F")}})
+    displacement_field = EigenFunctionExpansion(expansion_size, rectangular_domain, boundary_conditions, mapping)
 
     # Define the shell geometry using a shallow shell approximation
     R_ = sym.Matrix([xi1_, xi2_, sym.sqrt(R ** 2 - (xi1_ - a / 2) ** 2 - (xi2_ - b / 2) ** 2)])
@@ -188,20 +212,24 @@ if __name__ == "__main__":
     # Define the shell structure
     shell = Shell(mid_surface_geometry, thickness, rectangular_domain, material, displacement_field, load)
 
-    U_ext = load_energy(shell)
-    F_ext = tensor_derivative(U_ext, 0)
-
     # Number of degrees of freedom
     n_dof = shell.displacement_expansion.number_of_degrees_of_freedom()
+
+    # Compute external and internal strain energy using Koiter's method
+    U_ext = koiter_load_energy(shell)
+    F_ext = tensor_derivative(U_ext, 0)
+
+    get_U_F_and_J_jax = strain_energy_internal_force_and_tangent_matrix_jax(shell)
 
     # Number of variables (degrees of freedom)
     n = displacement_field.number_of_degrees_of_freedom()
     # Number of parameters (external loading factor)
     p = 1
 
-    # Define functions for residual, Jacobian, stability, and output
-    residue = lambda u, *args: residuo1(u, shell, eas_field, F_ext, nx, ny, nz)
-    jacobian = lambda u, *args: jacobian1(u, shell, eas_field, F_ext, nx, ny, nz)
+    _, _, _ = get_U_F_and_J_jax(jnp.zeros(n_dof))
+
+    residue = lambda u, *args: residuo1(u, get_U_F_and_J_jax, F_ext)
+    jacobian = lambda u, *args: jacobian1(u, get_U_F_and_J_jax, F_ext)
     stability = shell_stability
     output = lambda u, *args: shallow_spherical_panel_output_results(shell, a / 2, b / 2, u, *args)
 
@@ -226,9 +254,8 @@ if __name__ == "__main__":
     continuation.parameters['tol2'] = 0  # Tolerance for convergence
     continuation.parameters['tol1'] = 1E-3  # Step size tolerance
     continuation.parameters['index1'] = -1  # Primary parameter index
-    continuation.parameters['index2'] = displacement_field._mapping.index(('u3', 1, 1))  # Index for tracking
+    continuation.parameters['index2'] = mapping.index(('u3', 1, 1))  # Index for tracking
     continuation.parameters['h_max'] = 10  # Maximum step size
-    continuation.parameters['h0'] = 1e-2  # Maximum step size
 
     # Define an initial regular point for the continuation process
     u0 = np.zeros(modelo['n'] + modelo['p'])
@@ -245,4 +272,4 @@ if __name__ == "__main__":
     continuation.continue_branch(u0, t0, w0, 'Branch1')
 
     # Show the final plot
-    
+    plt.show()

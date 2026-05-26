@@ -67,7 +67,7 @@ def output_results(shell, xi1, xi2, x, *args):
     # =====================================================================
     u_z = float(-U_vec[2])
     p_val = float(p)
-    with open("resultados_curva_bifurcacao.txt", "a") as f:
+    with open("shallow_cylindrical_panel_jax_1.txt", "a") as f:
         f.write(f"{u_z:.8e}\t{p_val:.8e}\n")
     # =====================================================================
 

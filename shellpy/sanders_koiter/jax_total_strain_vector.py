@@ -72,42 +72,6 @@ def total_strain_vector_jax(mid_surface_geometry: MidSurfaceGeometry, u_phys, du
 
     rho_lin = rho_base - 0.5 * (f1_lin + f2_lin)
 
-    # --- 6. Non-linear Curvature Change (rho_nl) ---
-    # Since we evaluate the total field directly (u1 = u2 = total_u), the cross-terms
-    # from the pure Tensorial formulation collapse into direct single-field expressions.
-
-    # Auxiliary vectors 'mu' for the rotation approximation
-    mu_lin = jnp.stack([
-        -dcu_contra[2, 0],
-        -dcu_contra[2, 1],
-        dcu_contra[0, 0] + dcu_contra[1, 1] + 1.0
-    ], axis=0)
-
-    # Nonlinear part of the rotation vector cross product
-    mu_nlin = jnp.stack([
-        dcu_contra[1, 0] * dcu_contra[2, 1] - dcu_contra[2, 0] * dcu_contra[1, 1],
-        dcu_contra[2, 0] * dcu_contra[0, 1] - dcu_contra[0, 0] * dcu_contra[2, 1],
-        dcu_contra[0, 0] * dcu_contra[1, 1] - dcu_contra[1, 0] * dcu_contra[0, 1]
-    ], axis=0)
-
-    # 6.1 Christoffel contribution to rotation change
-    # Note: C[:, 0:2, 0:2] extracts the full gamma space (3) but only the alpha, beta in-plane space (2x2)
-    rho_nl1 = - jnp.einsum('gab..., g... -> ab...', C[:, 0:2, 0:2], mu_nlin)
-
-    # 6.2 Coupling between linear rotation and out-of-plane curvature change
-    # In the cross-mode version it was: -0.5 * (term(u1,u2) + term(u2,u1)).
-    # Here, since u1 == u2, it perfectly simplifies to just -1.0 * term.
-    rho_nl3 = - jnp.einsum('ik..., k..., iab... -> ab...', G_contra, mu_lin, ddcu)
-
-    # 6.3 Sanders-type correction for the nonlinear membrane part
-    # We apply the same curvature correction (f1, f2) but using the non-linear membrane strain.
-    f1_nl = jnp.einsum('sa..., bs... -> ab...', K, gamma_nl)
-    f2_nl = jnp.einsum('sb..., as... -> ab...', K, gamma_nl)
-    rho_nl4 = - 0.5 * (f1_nl + f2_nl)
-
-    # Combine non-linear curvature terms
-    rho_nl = rho_nl1 + rho_nl3 + rho_nl4
-
     # --- 7. Final Total Strains ---
     # Returns the combined linear and non-linear strains converted to Voigt notation
-    return to_voigt_2d_jax(gamma_lin + gamma_nl), to_voigt_2d_jax(rho_lin + rho_nl)
+    return to_voigt_2d_jax(gamma_lin + gamma_nl), to_voigt_2d_jax(rho_lin)
