@@ -1,8 +1,7 @@
 # Composite structures from the submitted paper
 
 This directory contains the numerical examples for the working manuscript
-*Geometrically Nonlinear Analysis of Laminated Composite Shells Under Large
-Deformations Using a 7-Parameter Ritz Formulation*.
+*Geometrically Nonlinear Analysis of Laminated Composite Shells Under Large Deformations Using a Seven-Parameter EAS–Ritz Formulation*.
 
 The main analysis filenames follow one convention:
 
