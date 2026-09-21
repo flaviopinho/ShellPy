@@ -35,40 +35,51 @@ def shell_jacobian(J_int, F_ext, x, *args):
 
 
 def shell_stability(u, J, model, *args):
-    # Extrai a submatriz estrutural Jx
+    """Classify stability with the eigenvalues of a general tangent matrix."""
     Jx = -J[:model['n'], :model['n']]
-
-    # Determinação dos autovalores de Jx
     eigen_values = np.linalg.eigvals(Jx)
+    return _classify_eigenvalues(eigen_values)
 
-    # Partes reais e imaginárias dos autovalores
+
+def shell_stability_symmetric(u, J, model, *args):
+    """Classify a conservative shell using the faster symmetric eigensolver.
+
+    The structural block must be symmetric within ``model['symmetry_tolerance']``
+    (default ``1e-8`` relative Frobenius norm). A clear exception prevents this
+    optimization from silently being used with a nonconservative tangent.
+    """
+    Jx = -J[:model['n'], :model['n']]
+    scale = max(np.linalg.norm(Jx), np.finfo(float).eps)
+    relative_asymmetry = np.linalg.norm(Jx - Jx.T) / scale
+    tolerance = model.get('symmetry_tolerance', 1e-8)
+    if relative_asymmetry > tolerance:
+        raise ValueError(
+            "shell_stability_symmetric requires a symmetric structural tangent; "
+            f"relative asymmetry is {relative_asymmetry:.3e}"
+        )
+    eigen_values = np.linalg.eigvalsh((Jx + Jx.T) * 0.5)
+    return _classify_eigenvalues(eigen_values)
+
+
+def _classify_eigenvalues(eigen_values):
+    """Return the stability indicator and critical-point classification."""
+
     real_part = np.real(eigen_values)
     imaginary_part = np.imag(eigen_values)
-
-    # Estabilidade: a maior parte real ditará o ponto crítico de cruzamento do eixo
     stability = np.max(real_part)
-
-    # --- DEFINIÇÃO DE TOLERÂNCIAS ---
-    # Valores abaixo dessa tolerância são considerados zero (ruído numérico)
     tol_real = 1e-8
     tol_imag = 1e-8
+    positive = real_part > tol_real
+    positive_count = np.sum(positive)
+    has_imaginary_part = np.any(np.abs(imaginary_part[positive]) > tol_imag)
 
-    # Análise do tipo de bifurcação (usando a tolerância)
-    index_real_positivo = real_part > tol_real
-    num_real_positivo = np.sum(index_real_positivo)
-
-    # Verifica se os autovalores instáveis (positivos) possuem parte imaginária significativa
-    tem_parte_imaginaria = np.any(np.abs(imaginary_part[index_real_positivo]) > tol_imag)
-
-    # Classificação
-    if num_real_positivo == 2 and tem_parte_imaginaria:
-        tipo = 'H'  # Hopf (Surgem em pares complexos conjugados)
-    elif num_real_positivo == 1:
-        # Ponto de sela (Saddle-Node) ou Bifurcação tipo Pitchfork (autovalor puramente real)
-        tipo = 'SN'
-    elif num_real_positivo == 0:
-        tipo = 'PR'  # Ponto regular (totalmente estável)
+    if positive_count == 2 and has_imaginary_part:
+        point_type = 'H'
+    elif positive_count == 1:
+        point_type = 'SN'
+    elif positive_count == 0:
+        point_type = 'PR'
     else:
-        tipo = 'BC'  # Bifurcação complexa / Múltipla instabilidade
+        point_type = 'BC'
 
-    return stability, tipo
+    return stability, point_type

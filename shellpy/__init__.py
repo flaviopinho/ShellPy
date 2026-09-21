@@ -3,7 +3,7 @@ ShellPy: Python library for shell analysis using Ritz-based formulations
 and advanced shell theories.
 """
 
-__version__ = "0.2.0"
+__version__ = "1.0.0"
 
 # Core geometry / domain
 from .mid_surface_domain import RectangularMidSurfaceDomain

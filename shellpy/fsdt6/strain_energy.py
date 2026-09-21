@@ -19,8 +19,6 @@ def quadratic_strain_energy(shell: Shell, n_x=20, n_y=20, n_z=10, integral_metho
 
     # Shape of xi1 (discretized domain in terms of xi1 and xi2)
     n_xy = np.shape(xi1)
-    n_xyz = np.shape(xi1) + (np.shape(xi3)[-1],)
-
     # Number of degrees of freedom (dof) for the displacement expansion
     n_dof = shell.displacement_expansion.number_of_degrees_of_freedom()
 
@@ -108,8 +106,6 @@ def strain_energy(shell: Shell, n_x=20, n_y=20, n_z=10, integral_method=gauss_we
 
     # Shape of xi1 (discretized domain in terms of xi1 and xi2)
     n_xy = np.shape(xi1)
-    n_xyz = np.shape(xi1) + (np.shape(xi3)[-1],)
-
     # Number of degrees of freedom (dof) for the displacement expansion
     n_dof = shell.displacement_expansion.number_of_degrees_of_freedom()
 

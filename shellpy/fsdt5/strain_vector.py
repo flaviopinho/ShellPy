@@ -3,6 +3,7 @@ import numpy as np
 from ..midsurface_geometry import MidSurfaceGeometry
 from ..displacement_expansion import DisplacementExpansion
 from ..displacement_covariant_derivative import displacement_first_covariant_derivatives
+from ..voigt import symmetric_tensor_to_voigt
 
 
 
@@ -62,19 +63,8 @@ def linear_strain_vector(mid_surface_geometry: MidSurfaceGeometry,
     )
     epsilon2[0:2, 0:2] = upsilon_dcv
 
-    # --- converter para Voigt (6 componentes independentes) ---
-    def to_voigt(eps):
-        return np.stack([
-            eps[0, 0],  # ε11
-            eps[1, 1],  # ε22
-            eps[2, 2],  # ε33
-            (eps[1, 2] + eps[2, 1]),  # g23
-            (eps[0, 2] + eps[2, 0]),  # g13
-            (eps[0, 1] + eps[1, 0]),  # g12
-        ], axis=0)
-
-    epsilon0 = to_voigt(epsilon0)
-    epsilon1 = to_voigt(epsilon1)
-    epsilon2 = to_voigt(epsilon2)
+    epsilon0 = symmetric_tensor_to_voigt(epsilon0)
+    epsilon1 = symmetric_tensor_to_voigt(epsilon1)
+    epsilon2 = symmetric_tensor_to_voigt(epsilon2)
 
     return epsilon0, epsilon1, epsilon2

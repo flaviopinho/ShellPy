@@ -7,7 +7,8 @@ from ..fsdt7_eas._compute_displacement_dependent_matrices import compute_displac
 
 
 def internal_force_vector(u, shell: Shell, eas_field, n_x=20, n_y=20, n_z=10,
-                          integral_method=gauss_weights_simple_integral):
+                          integral_method=gauss_weights_simple_integral,
+                          constant_matrices=None):
     """
     Calcula o vetor de forças internas da estrutura para um dado vetor de deslocamentos 'u'.
     Utiliza a formulação Enhanced Assumed Strain (EAS) com condensação estática.
@@ -16,14 +17,16 @@ def internal_force_vector(u, shell: Shell, eas_field, n_x=20, n_y=20, n_z=10,
     # --------------------------------------------------------------------------------
     # 1. PRÉ-CÁLCULO (RECUPERAÇÃO DO CACHE)
     # --------------------------------------------------------------------------------
+    if constant_matrices is None:
+        constant_matrices = compute_constant_shell_matrices(
+            shell, eas_field, n_x, n_y, n_z, integral_method
+        )
     (Wxy1_flat, C0_T, C1_T, C2_T, C3_T, C4_T,
      eps0_lin_flat, eps1_lin_flat, eps2_lin_flat,
      eps0_nl_flat, eps1_nl_flat, eps2_nl_flat,
      mu_flat, L0_alpha_W_flat, L1_alpha_W_flat, L2_alpha_W_flat,
      K_alpha_alpha_inv, diff_B0_flat, diff_B1_flat, diff_B2_flat,
-     diff_L0_flat, diff_L1_flat, diff_L2_flat, diff_K_u_alpha_x_x, n_xy) = compute_constant_shell_matrices(
-        shell, eas_field, n_x, n_y, n_z, integral_method
-    )
+     diff_L0_flat, diff_L1_flat, diff_L2_flat, diff_K_u_alpha_x_x, n_xy) = constant_matrices
 
     # --------------------------------------------------------------------------------
     # 2. VARIÁVEIS DE ESTADO ("HOT LOOP") - ATUALIZADO

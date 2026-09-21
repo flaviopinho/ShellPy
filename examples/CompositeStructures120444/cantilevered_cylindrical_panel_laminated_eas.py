@@ -29,7 +29,6 @@ import sympy as sym
 import numpy as np
 from scipy.linalg import eig
 
-from shellpy.utils.shell_mode import shell_mode
 from shellpy import (
     Shell,
     ConstantThickness,
@@ -86,14 +85,15 @@ def orthotropic_lamina(angle, thickness):
 # Main execution
 # ======================================================================
 
-if __name__ == "__main__":
+def run_analysis(n_modes=15, integration=(20, 20, 8), plot=False):
+    """Run the three Table 6 layups; return frequencies, modes and shells."""
+    if n_modes < 2 or any(n < 1 for n in integration):
+        raise ValueError("Use at least two modes and positive quadrature orders")
 
     # ------------------------------------------------------------------
     # Numerical integration parameters
     # ------------------------------------------------------------------
-    integral_x = 20
-    integral_y = 20
-    integral_z = 8
+    integral_x, integral_y, integral_z = integration
 
     # ------------------------------------------------------------------
     # Geometry and thickness
@@ -136,7 +136,6 @@ if __name__ == "__main__":
     # ------------------------------------------------------------------
     # Kinematic approximation
     # ------------------------------------------------------------------
-    n_modes = 15
 
     expansion_size = {
         "u1": (n_modes, n_modes),
@@ -247,18 +246,34 @@ if __name__ == "__main__":
         shell = data["shell"]
         eigen_vectors = data["eigen_vectors"]
 
-        # Plot first modes
-        for mode_id in range(n_plot_modes):
-            phi = eigen_vectors[:, mode_id]
+        if plot:
+            from shellpy.utils.shell_mode import shell_mode
 
-            file_name = f"{name}_mode_{mode_id + 1}.png"
+            # Plot first modes
+            for mode_id in range(n_plot_modes):
+                phi = eigen_vectors[:, mode_id]
 
-            shell_mode(
-                shell,
-                phi,
-                file_name,
-                n_1=21,
-                n_2=21,
-                n_3=3,
-                max_deformation=5 * h,
-            )
+                file_name = f"{name}_mode_{mode_id + 1}.png"
+
+                shell_mode(
+                    shell,
+                    phi,
+                    file_name,
+                    n_1=21,
+                    n_2=21,
+                    n_3=3,
+                    max_deformation=5 * h,
+                )
+
+    return results
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--modes", type=int, default=15, help="Trial functions per field and coordinate")
+    parser.add_argument("--integration", type=int, nargs=3, default=(20, 20, 8), metavar=("NX", "NY", "NZ"))
+    parser.add_argument("--plot", action="store_true", help="Write mode images using PyVista")
+    options = parser.parse_args()
+    run_analysis(options.modes, options.integration, options.plot)

@@ -7,7 +7,13 @@ and Pinho et al. (DOI: 10.1016/j.engstruct.2021.113674).  This script determines
 the nonlinear static response.
 """
 
-import matplotlib.pyplot as plt
+from pathlib import Path
+import os
+
+import matplotlib
+
+if __name__ == "__main__" and "MPLBACKEND" not in os.environ:
+    matplotlib.use("QtAgg")
 import sympy as sym
 import numpy as np
 
@@ -19,7 +25,7 @@ jax.config.update("jax_enable_x64", True)
 from shellpy.continuationpy.continuation import Continuation
 from shellpy.koiter_tensor import koiter_load_energy, fast_koiter_strain_energy
 from shellpy.sanders_koiter import strain_energy_internal_force_and_tangent_matrix_jax
-from shellpy.utils.residue_jacobian_stability import shell_residue, shell_jacobian, shell_stability
+from shellpy.utils import shell_stability_symmetric
 # Import custom modules related to shell analysis
 from shellpy.displacement_expansion import simply_supported  # Defines simply supported boundary conditions
 from shellpy.expansions.eigen_function_expansion import \
@@ -32,10 +38,11 @@ from shellpy.shell import Shell  # Represents the shell structure
 from shellpy.thickness import ConstantThickness  # Defines constant thickness
 from shellpy.midsurface_geometry import MidSurfaceGeometry, xi1_, \
     xi2_  # Defines the mid-surface geometry and coordinate system
+from shellpy.visualization import NonlinearAnalysisPlotter, ReferenceCurve
 
 
 # =========================================================================
-# WRAPPERS PARA O JAX
+# JAX ADAPTERS
 # =========================================================================
 def residuo1(x, jax_func, F_ext):
     u_dof = jnp.array(x[0:-1])
@@ -52,9 +59,16 @@ def jacobian1(x, jax_func, F_ext):
     return np.hstack((J_int, F_ext[:, np.newaxis]))
 
 
+def residual_and_jacobian1(x, jax_func, F_ext):
+    """Return residual and Jacobian from one energy/force/tangent call."""
+    _, internal_force, tangent = jax_func(jnp.asarray(x[:-1]))
+    residue = np.asarray(internal_force) + F_ext * x[-1]
+    return residue, np.column_stack((np.asarray(tangent), F_ext))
+
+
 def shallow_spherical_panel_output_results(shell, xi1, xi2, x, *args):
     """
-    Processes and outputs results, including plotting the deformed shell.
+    Return the load and normalized transverse displacement used in the plot.
 
     Args:
         shell: The Shell object.
@@ -82,78 +96,17 @@ def shallow_spherical_panel_output_results(shell, xi1, xi2, x, *args):
     # displacement vector U.
     U = U[0] * N1 + U[1] * N2 + U[2] * N3
 
-    # Plot the deformed shell.
-    plot_shell(shell, u)
-
     return p, U[2] / shell.thickness(), "F", "u_3(a/4,b/4)/h"  # Return load parameter, center displacement, and labels.
 
 
-def plot_shell(shell, u):
-    """
-    Plots the deformed shell geometry.
-
-    Args:
-        shell: The Shell object.
-        u: Displacement coefficients.
-    """
-    # Create meshgrid of xi1 and xi2 coordinates for plotting.
-    xi1 = np.linspace(*shell.mid_surface_domain.edges["xi1"], 30)
-    xi2 = np.linspace(*shell.mid_surface_domain.edges["xi2"], 30)
-    x, y = np.meshgrid(xi1, xi2, indexing='ij')
-
-    reciprocal_base = shell.mid_surface_geometry.reciprocal_base(x, y)
-
-    # Calculate the deformed shape (mode) using the displacement expansion.
-    mode1 = shell.displacement_expansion(u, x, y) * h  # Compute mode shape
-    mode = reciprocal_base[0] * mode1[0] + reciprocal_base[1] * mode1[1] + reciprocal_base[2] * mode1[2]
-
-    # Calculate the original (undeformed) mid-surface geometry.
-    z = shell.mid_surface_geometry(x, y)  # Compute deformed geometry
-
-    # Create the plot figure and axes.
-    fig = plt.figure(1)
-    n = len(fig.axes)
-    if n == 1:  # If it is the first time the figure is created
-        fig.clf()  # Clear figure
-        ax = fig.add_subplot(1, 2, 1)  # First subplot (not used)
-        ax = fig.add_subplot(1, 2, 2, projection='3d')  # Second subplot (3D plot)
-
-        data = np.loadtxt("shallow_sphere_abaqus.txt", delimiter=";")
-
-        xx = -data[:, 0]
-        yy = data[:, 1] / 0.001
-        ax = plt.subplot(1, 2, 1)
-        ax.plot(xx, yy, linestyle='-', color='k', label='Abaqus')
-
-        ax.legend()
-
-        ax = plt.subplot(1, 2, 2)
-    else:  # If figure already exists
-        ax = plt.subplot(1, 2, 2)  # Select the 3D subplot
-
-    ax.cla()  # Clear the axes.
-
-    # Create a colormap for visualization.
-    scmap = plt.cm.ScalarMappable(cmap='jet')  # Define colormap
-
-    # Plot the deformed shell surface. The displacement is scaled by a factor of 5 for visualization.
-    ax.plot_surface(z[0, 0] + mode[0], z[1, 0] + mode[1], z[2, 0] + mode[2],
-                    facecolors=scmap.to_rgba(mode[2]),  # Color based on transverse displacement
-                    edgecolor='black',  # Black edges
-                    linewidth=0.1)  # Edge linewidth
-
-    # Label the axes.
-    ax.set_xlabel("x")
-    ax.set_ylabel("y")
-    ax.set_zlabel("z")
-
-    # Ensure equal aspect ratio for proper visualization of the shell shape.
-    ax.set_box_aspect([ub - lb for lb, ub in (getattr(ax, f'get_{a}lim')() for a in 'xyz')])
-
-    plt.pause(0.01)  # Pause briefly to allow the plot to update. This is important for animations.
-
-
 if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--max-steps", type=int, default=1000)
+    parser.add_argument("--plot-update-interval", type=int, default=1)
+    options = parser.parse_args()
+    print(f"Matplotlib backend: {matplotlib.get_backend()}")
 
     # Define shell parameters
     R = 1  # Radius of curvature
@@ -230,8 +183,18 @@ if __name__ == "__main__":
 
     residue = lambda u, *args: residuo1(u, get_U_F_and_J_jax, F_ext)
     jacobian = lambda u, *args: jacobian1(u, get_U_F_and_J_jax, F_ext)
-    stability = shell_stability
-    output = lambda u, *args: shallow_spherical_panel_output_results(shell, a / 2, b / 2, u, *args)
+    stability = shell_stability_symmetric
+    reference = ReferenceCurve.from_file(
+        Path(__file__).with_name("shallow_sphere_abaqus.txt"), delimiter=";",
+        x_scale=-1, y_scale=1 / 0.001, label="Abaqus",
+    )
+    plotter = NonlinearAnalysisPlotter(
+        "F", "u_3(a/4,b/4)/h", reference=reference, shell=shell,
+        displacement_scale=shell.thickness(), grid_shape=(30, 30),
+        update_interval=options.plot_update_interval,
+    )
+    output = lambda u, *args: shallow_spherical_panel_output_results(
+        shell, a / 2, b / 2, u, *args)
 
     # Define boundaries for continuation process
     boundary_continuation = np.zeros((n + p, 2))
@@ -245,9 +208,12 @@ if __name__ == "__main__":
               'p': 1,
               'residue': residue,
               'jacobian': jacobian,
+              'evaluate': lambda state, *unused: residual_and_jacobian1(
+                  state, get_U_F_and_J_jax, F_ext),
               'stability_check': stability,
               'boundary': boundary_continuation,
-              'output_function': output}
+              'output_function': output,
+              'plotter': plotter}
 
     # Initialize the continuation process
     continuation = Continuation(modelo)
@@ -256,20 +222,17 @@ if __name__ == "__main__":
     continuation.parameters['index1'] = -1  # Primary parameter index
     continuation.parameters['index2'] = mapping.index(('u3', 1, 1))  # Index for tracking
     continuation.parameters['h_max'] = 10  # Maximum step size
+    continuation.parameters['cont_max'] = options.max_steps
 
     # Define an initial regular point for the continuation process
     u0 = np.zeros(modelo['n'] + modelo['p'])
     u0[-1] = 0.1  # Initial value for the continuation parameter
-    H0 = continuation.model['residue'](u0)  # Compute initial residue
-    J0 = continuation.model['jacobian'](u0)  # Compute initial Jacobian
+    H0, J0 = continuation.evaluate(u0)
     t0 = continuation.tangent_vector(J0)  # Compute initial tangent vector
     w0 = 1  # Step direction
-
-    # Start interactive plotting
-    # plt.ion()
 
     # Perform continuation process
     continuation.continue_branch(u0, t0, w0, 'Branch1')
 
     # Show the final plot
-    plt.show()
+    plotter.show()

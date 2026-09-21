@@ -1,4 +1,5 @@
 import time
+import pytest
 import numpy as np
 import jax
 import jax.numpy as jnp
@@ -16,6 +17,8 @@ from shellpy.fsdt7_eas.tangent_stiffness_matrix import tangent_stiffness_matrix 
 
 # Ensure double precision (Critical for stability in finite elements)
 jax.config.update("jax_enable_x64", True)
+
+pytestmark = [pytest.mark.jax, pytest.mark.scientific]
 
 
 def test_fsdt7_eas_numpy_vs_jax():
@@ -70,8 +73,9 @@ def test_fsdt7_eas_numpy_vs_jax():
     # =========================================================================
     print("\nPreparing JAX Cache via Factory...")
     t0 = time.perf_counter()
-    _, internal_forces_and_tangent_matrix_jax = fsdt7_strain_energy_internal_force_tangent_matrix_jax(
-        shell, eas_field, nx, ny, nz, gauss_weights_simple_integral
+    internal_force_jax, internal_forces_and_tangent_matrix_jax, tangent_product_jax = fsdt7_strain_energy_internal_force_tangent_matrix_jax(
+        shell, eas_field, nx, ny, nz, gauss_weights_simple_integral,
+        include_jvp=True,
     )
     print(f"Factory Time: {time.perf_counter() - t0:.4f} s")
 
@@ -87,6 +91,12 @@ def test_fsdt7_eas_numpy_vs_jax():
     # Synchronizes and pulls data from GPU/CPU to standard NumPy arrays
     F_int_jax = np.array(F_int_jax)
     K_tan_jax = np.array(K_tan_jax)
+    direction = np.linspace(1.0, 2.0, n_dof)
+    direction /= np.linalg.norm(direction)
+    np.testing.assert_allclose(
+        tangent_product_jax(jnp.array(u_random), jnp.array(direction)),
+        K_tan_jax @ direction, rtol=1e-9, atol=1e-8,
+    )
     print(f"JAX Time (Compilation + 1st Execution): {time.perf_counter() - t0:.4f} s")
 
     # Second call: Measure actual execution time in Hot-Loop
@@ -120,7 +130,18 @@ def test_fsdt7_eas_numpy_vs_jax():
         err_msg="Tangent stiffness mismatch between NumPy and JAX!"
     )
 
-    print("\n[ SUCCESS ] - JAX implementation matches NumPy implementation perfectly!")
+    # A separate directional difference checks that condensation and the tangent
+    # are consistent, even if both analytic implementations share a mistake.
+    direction = np.random.default_rng(7).normal(size=n_dof)
+    direction /= np.linalg.norm(direction)
+    step = 1e-5
+    difference = (np.asarray(internal_force_jax(u_random + step * direction))
+                  - np.asarray(internal_force_jax(u_random - step * direction))) / (2 * step)
+    np.testing.assert_allclose(K_tan_jax @ direction, difference, rtol=1e-6, atol=1e-6)
+    np.testing.assert_allclose(K_tan_jax, K_tan_jax.T, rtol=1e-10, atol=1e-10)
+    force_zero, tangent_zero = internal_forces_and_tangent_matrix_jax(np.zeros(n_dof))
+    np.testing.assert_allclose(force_zero, 0, atol=1e-12)
+    np.testing.assert_allclose(tangent_zero, np.asarray(tangent_zero).T, atol=1e-10)
 
 
 # This allows you to run the test script directly from the terminal

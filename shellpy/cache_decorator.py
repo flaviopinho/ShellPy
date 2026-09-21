@@ -2,22 +2,21 @@ import hashlib
 from functools import wraps
 import numpy as np
 
-# Global dictionary to store cached results for functions
+# Shared only by @cache_function. Method results remain local to each instance.
 cache_global = {}
 
 
 def generate_hash(value):
-
+    """Hash supported values by content; reject objects without a cache contract."""
     if isinstance(value, np.ndarray):
-
-        value = np.ascontiguousarray(value)
-
-        return hashlib.sha256(value.view(np.uint8)).hexdigest()
-
-    elif isinstance(value, (int, float, str, bool)):
-
-        return hashlib.sha256(str(value).encode()).hexdigest()
-
+        if value.dtype.hasobject:
+            raise TypeError("Object arrays cannot be cached safely")
+        metadata = repr((value.shape, value.dtype.descr)).encode()
+        return hashlib.sha256(metadata + b"\0" + value.tobytes(order="C")).hexdigest()
+    elif value is None or type(value) in (int, float, complex, str, bool, bytes):
+        return hashlib.sha256(repr((type(value).__name__, value)).encode()).hexdigest()
+    elif isinstance(value, np.generic):
+        return generate_hash(np.asarray(value))
     elif isinstance(value, tuple):
 
         return hashlib.sha256(
@@ -25,18 +24,14 @@ def generate_hash(value):
         ).hexdigest()
 
     else:
-        return hashlib.sha256(str(type(value)).encode()).hexdigest()
+        raise TypeError("Argument has no supported content-based cache key")
 
 
-def make_cache_key(func_name, *args, **kwargs):
-    """Creates a unique cache key for a function based on its arguments.
-
-    - The key includes the function name, a hash of positional arguments, and a hash of keyword arguments.
-    - Keyword arguments (kwargs) are sorted to ensure consistency in hash generation.
-    """
+def make_cache_key(func, *args, **kwargs):
+    """Build a key from function identity and immutable argument content."""
     args_hash = tuple(generate_hash(arg) for arg in args)
     kwargs_hash = tuple((k, generate_hash(v)) for k, v in sorted(kwargs.items()))
-    return (func_name, args_hash, kwargs_hash)
+    return (func, args_hash, kwargs_hash)
 
 
 def cache_method(func):
@@ -49,7 +44,10 @@ def cache_method(func):
 
     @wraps(func)
     def wrapper(self, *args, **kwargs):
-        cache_key = make_cache_key(func.__name__, *args, **kwargs)
+        try:
+            cache_key = make_cache_key(func, *args, **kwargs)
+        except TypeError:
+            return func(self, *args, **kwargs)
 
         # Check if the result is already cached
         if cache_key in self.cache:
@@ -74,7 +72,10 @@ def cache_function(func):
 
     @wraps(func)
     def wrapper(*args, **kwargs):
-        cache_key = make_cache_key(func.__name__, *args, **kwargs)
+        try:
+            cache_key = make_cache_key(func, *args, **kwargs)
+        except TypeError:
+            return func(*args, **kwargs)
 
         # Check if the result is already in the global cache
         if cache_key in cache_global:
@@ -90,10 +91,12 @@ def cache_function(func):
     return wrapper
 
 
-def clear_cache(shell = None):
-    global cache_global
+def clear_cache(shell=None):
+    """Clear global results and caches owned by objects in ``shell``."""
     cache_global.clear()
-    if not shell is None:
-        shell.mid_surface_geometry.cache = {}
-        shell.material.cache = {}
+    if shell is not None:
+        for owner in (shell.mid_surface_geometry, shell.material):
+            instance_cache = getattr(owner, "cache", None)
+            if instance_cache is not None:
+                instance_cache.clear()
 

@@ -1,5 +1,9 @@
 import numpy as np
-from multipledispatch import dispatch
+from functools import partial
+from multipledispatch import dispatch as _dispatch
+
+# Overloads belong to this module, not to a process-wide name registry.
+dispatch = partial(_dispatch, namespace={})
 
 from ..midsurface_geometry import MidSurfaceGeometry
 from ..cache_decorator import cache_function

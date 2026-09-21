@@ -1,5 +1,9 @@
 import numpy as np
-from multipledispatch import dispatch
+from functools import partial
+from multipledispatch import dispatch as _dispatch
+
+# Overloads belong to this module, not to a process-wide name registry.
+dispatch = partial(_dispatch, namespace={})
 
 from ..midsurface_geometry import MidSurfaceGeometry
 from ..cache_decorator import cache_function
@@ -73,7 +77,6 @@ def constitutive_tensor_for_fosd(mid_surface_geometry: MidSurfaceGeometry, mater
     # The formula incorporates the material's behavior and the metric tensor's influence.
     E = material.E(xi3)
     nu = material.nu(xi3)
-    print(np.shape(E))
     aux1 = E / (2.0 * (1.0 + nu))
     aux2 = E * nu / ((1.0 + nu) * (1.0 - 2.0 * nu))
 

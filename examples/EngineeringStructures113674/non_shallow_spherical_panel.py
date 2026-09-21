@@ -5,12 +5,20 @@ previously studied by Pinho et al. (DOI: 10.1016/j.engstruct.2021.113674).
 This script determines the nonlinear static response.
 """
 
-import matplotlib.pyplot as plt
+from pathlib import Path
+import os
+
+import matplotlib
+
+if __name__ == "__main__" and "MPLBACKEND" not in os.environ:
+    matplotlib.use("QtAgg")
 import sympy as sym
 import numpy as np
 
 from shellpy.continuationpy.continuation import Continuation
-from shellpy.utils.residue_jacobian_stability import shell_stability, shell_jacobian, shell_residue
+from shellpy.utils.residue_jacobian_stability import (
+    shell_jacobian, shell_residue, shell_stability_symmetric,
+)
 from shellpy.expansions.eigen_function_expansion import EigenFunctionExpansion
 from shellpy import RectangularMidSurfaceDomain
 from shellpy.displacement_expansion import pinned
@@ -23,86 +31,27 @@ from shellpy.shell_loads.shell_conservative_load import PressureLoad
 from shellpy import Shell
 from shellpy import ConstantThickness
 from shellpy import MidSurfaceGeometry, xi1_, xi2_
+from shellpy.visualization import NonlinearAnalysisPlotter, ReferenceCurve
 
 def non_shallow_sphere_panel_output_results(shell, xi1, xi2, x, *args):
+    """Return normalized pressure and transverse displacement at the control point."""
     u = x[:-1]
     p = x[-1]
     U = shell.displacement_expansion(u, xi1, xi2)
     N1, N2, N3 = shell.mid_surface_geometry.reciprocal_base(xi1, xi2)
     U = U[0] * N1 + U[1] * N2 + U[2] * N3
 
-    # Plot the deformed shell.
-    plot_shell(shell, u)
-
     return p, U[2], "p (1E7)", "u_3(a/4,b/4)/h"
 
 
-def plot_shell(shell, u):
-    """
-    Plots the deformed shell geometry.
-
-    Args:
-        shell: The Shell object.
-        u: Displacement coefficients.
-    """
-    # Create meshgrid of xi1 and xi2 coordinates for plotting.
-    xi1 = np.linspace(*shell.mid_surface_domain.edges["xi1"], 30)
-    xi2 = np.linspace(*shell.mid_surface_domain.edges["xi2"], 30)
-    x, y = np.meshgrid(xi1, xi2, indexing='ij')
-
-    reciprocal_base = shell.mid_surface_geometry.reciprocal_base(x, y)
-
-    # Calculate the deformed shape (mode) using the displacement expansion.
-    mode1 = shell.displacement_expansion(u, x, y) * h  # Compute mode shape
-    mode = reciprocal_base[0] * mode1[0] + reciprocal_base[1] * mode1[1] + reciprocal_base[2] * mode1[2]
-
-    # Calculate the original (undeformed) mid-surface geometry.
-    z = shell.mid_surface_geometry(x, y)  # Compute deformed geometry
-
-    # Create the plot figure and axes.
-    fig = plt.figure(1)
-    n = len(fig.axes)
-    if n == 1: # If it is the first time the figure is created
-        fig.clf() # Clear figure
-        ax = fig.add_subplot(1, 2, 1) # First subplot (not used)
-        ax = fig.add_subplot(1, 2, 2, projection='3d') # Second subplot (3D plot)
-
-        data = np.loadtxt("non_shallow_sphere_abaqus.txt", delimiter=None, skiprows=1)
-        xx = data[0:440, 0] / 100000
-        yy = data[0:440, 2] / 0.001
-
-        ax = plt.subplot(1, 2, 1)
-        ax.plot(xx, yy, linestyle='-', color='k', label='Abaqus')
-
-        ax.legend()
-
-        ax = plt.subplot(1, 2, 2)
-    else: # If figure already exists
-        ax = plt.subplot(1, 2, 2) # Select the 3D subplot
-
-    ax.cla()  # Clear the axes.
-
-    # Create a colormap for visualization.
-    scmap = plt.cm.ScalarMappable(cmap='jet')  # Define colormap
-
-    # Plot the deformed shell surface. The displacement is scaled by a factor of 5 for visualization.
-    ax.plot_surface(z[0, 0] + mode[0], z[1, 0] + mode[1], z[2, 0] + mode[2],
-                    facecolors=scmap.to_rgba(mode[2]), # Color based on transverse displacement
-                    edgecolor='black', # Black edges
-                    linewidth=0.1)  # Edge linewidth
-
-    # Label the axes.
-    ax.set_xlabel("x")
-    ax.set_ylabel("y")
-    ax.set_zlabel("z")
-
-    # Ensure equal aspect ratio for proper visualization of the shell shape.
-    ax.set_box_aspect([ub - lb for lb, ub in (getattr(ax, f'get_{a}lim')() for a in 'xyz')])
-
-    plt.pause(0.01)  # Pause briefly to allow the plot to update. This is important for animations.
-
-
 if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--max-steps", type=int, default=1000)
+    parser.add_argument("--plot-update-interval", type=int, default=1)
+    options = parser.parse_args()
+    print(f"Matplotlib backend: {matplotlib.get_backend()}")
 
     R = 0.1
     a = 0.1
@@ -159,9 +108,9 @@ if __name__ == "__main__":
     U2_int, U3_int, U4_int = fast_koiter_strain_energy(shell)
     #U2_int, U3_int, U4_int = koiter_strain_energy_large_rotations(shell)
 
-    # Numero de variaveis
+    # Number of displacement variables.
     n = displacement_field.number_of_degrees_of_freedom()
-    # Numero de parametros
+    # Number of continuation parameters.
     p = 1
 
     div = E * h ** 2
@@ -177,24 +126,38 @@ if __name__ == "__main__":
 
     residue = lambda u, *args: shell_residue((F2_int, F3_int, F4_int), F_ext, u, *args)
     jacobian = lambda u, *args: shell_jacobian((J2_int, J3_int, J4_int), F_ext, u, *args)
-    stability = shell_stability
-    output = lambda u, *args: non_shallow_sphere_panel_output_results(shell, a / 4, b / 4, u, *args)
+    stability = shell_stability_symmetric
+    reference = ReferenceCurve.from_file(
+        Path(__file__).with_name("non_shallow_sphere_abaqus.txt"),
+        x_scale=1 / 100000, y_column=2, y_scale=1 / 0.001,
+        label="Abaqus", skiprows=1,
+    )
+    reference = ReferenceCurve(reference.x[:440], reference.y[:440],
+                               reference.label, reference.color, reference.linestyle)
+    plotter = NonlinearAnalysisPlotter(
+        "p (1E7)", "u_3(a/4,b/4)/h", reference=reference,
+        shell=shell, displacement_scale=shell.thickness(), grid_shape=(30, 30),
+        update_interval=options.plot_update_interval,
+    )
+    output = lambda u, *args: non_shallow_sphere_panel_output_results(
+        shell, a / 4, b / 4, u, *args)
 
-    # Limites de interesse das variaveis e parametros
+    # Bounds used to stop continuation outside the range of interest.
     continuation_boundary = np.zeros((n + p, 2))
     continuation_boundary[:-1, 0] = -1000
     continuation_boundary[:-1, 1] = 1000
     continuation_boundary[-1, 0] = -2
     continuation_boundary[-1, 1] = 2
 
-    # Definindo continuation_model
+    # Assemble the continuation model.
     continuation_model = {'n': n_dof,
                           'p': 1,
                           'residue': residue,
                           'jacobian': jacobian,
                           'stability_check': stability,
                           'boundary': continuation_boundary,
-                          'output_function': output}
+                          'output_function': output,
+                          'plotter': plotter}
 
     continuation = Continuation(continuation_model)
     continuation.parameters['tol2'] = 0
@@ -203,15 +166,15 @@ if __name__ == "__main__":
     continuation.parameters['index2'] = mapping.index(('u3', 1, 1))
 
     continuation.parameters['h_max'] = 0.1
+    continuation.parameters['cont_max'] = options.max_steps
 
-    # Determinacao de um ponto regular inicial
+    # Construct an initial regular point and tangent.
     u0 = np.zeros(continuation_model['n'] + continuation_model['p'])
     u0[-1] = 0.01
-    H0 = continuation.model['residue'](u0)
-    J0 = continuation.model['jacobian'](u0)
+    H0, J0 = continuation.evaluate(u0)
     t0 = continuation.tangent_vector(J0)
     w0 = 1
 
     continuation.continue_branch(u0, t0, w0, 'Branch1')
 
-    plt.show()
+    plotter.show()

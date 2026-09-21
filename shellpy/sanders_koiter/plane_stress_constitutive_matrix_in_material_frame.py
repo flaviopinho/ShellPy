@@ -1,5 +1,9 @@
 import numpy as np
-from multipledispatch import dispatch
+from functools import partial
+from multipledispatch import dispatch as _dispatch
+
+# Overloads belong to this module, not to a process-wide name registry.
+dispatch = partial(_dispatch, namespace={})
 
 from .plane_stress_transformation_matrix import plane_stress_transformation_matrix_rotation
 from ..midsurface_geometry import MidSurfaceGeometry

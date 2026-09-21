@@ -1,5 +1,9 @@
 import numpy as np
-from multipledispatch import dispatch
+from functools import partial
+from multipledispatch import dispatch as _dispatch
+
+# Overloads belong to this module, not to a process-wide name registry.
+dispatch = partial(_dispatch, namespace={})
 
 from ..numeric_integration.boole_integral import boole_weights_simple_integral
 from ..numeric_integration.default_integral_division import n_integral_default_x, n_integral_default_z, \
@@ -47,6 +51,17 @@ def load_energy_density(i: int, load, shell, n_x, n_y, n_z, integral_method):
 
     # Calculate the load energy density as the negative dot product of the load vector and the displacement field
     return -np.dot(np.ravel(load.load_vector), (np.ravel(U)))
+
+
+@dispatch(int, PressureLoad, Shell, object, object, object, object)
+def load_energy_density(i: int, load, shell, n_x, n_y, n_z, integral_method):
+    """Integrate a conservative pressure acting in the local normal direction."""
+    xi1, xi2, Wxy = double_integral_weights(
+        shell.mid_surface_domain, n_x, n_y, integral_method
+    )
+    area_weights = shell.mid_surface_geometry.sqrtG(xi1, xi2) * Wxy
+    displacement = shell.displacement_expansion.shape_function(i, xi1, xi2)
+    return -np.sum(load.pressure * displacement[2] * area_weights)
 
 
 @dispatch(int, SelfWeight, Shell, object, object, object, object)

@@ -1,4 +1,5 @@
 import time
+import pytest
 import numpy as np
 import jax
 import sympy as sym
@@ -12,6 +13,8 @@ from shellpy.materials import IsotropicHomogeneousLinearElasticMaterial
 
 # Ensure double precision in JAX for exact validation against NumPy
 jax.config.update("jax_enable_x64", True)
+
+pytestmark = [pytest.mark.jax, pytest.mark.scientific]
 
 
 def test_fsdt7_strain_vector_numpy_vs_jax():
@@ -117,9 +120,12 @@ def test_fsdt7_strain_vector_numpy_vs_jax():
     u_phys, v_phys = U[0:3], U[3:6]
     du_phys, dv_phys = dU[0:3], dU[3:6]
 
-    # Compute total strains using the JAX optimized function
+    # The JAX kernel consumes precomputed geometry arrays, as does its factory.
     eps0_jax, eps1_jax, eps2_jax = fsdt7_total_strain_vector_jax(
-        shell.mid_surface_geometry, u_phys, du_phys, v_phys, dv_phys, xi1_eval, xi2_eval)
+        u_phys, du_phys, v_phys, dv_phys,
+        mid_surface_geometry.christoffel_symbols(xi1_eval, xi2_eval),
+        mid_surface_geometry.curvature_tensor_mixed_components(xi1_eval, xi2_eval),
+        mid_surface_geometry.metric_tensor_contravariant_components_extended(xi1_eval, xi2_eval))
 
     print(f"JAX Time: {time.perf_counter() - t0:.4f} s")
 

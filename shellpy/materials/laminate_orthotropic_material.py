@@ -1,17 +1,25 @@
 import numpy as np
+from .elasticity import orthotropic_stiffness_matrix
 
 
 class LaminateOrthotropicMaterial:
     def __init__(self, laminas, thickness):
+        """Store laminae from bottom to top and the physical thickness law.
+
+        Lamina thicknesses are measured on the normalized interval [-1, 1].
         """
-        laminas: lista de objetos Lamina (de baixo para cima)
-        """
+        if not laminas:
+            raise ValueError("A laminate must contain at least one lamina")
+        normalized_thickness = sum(lamina.thickness for lamina in laminas)
+        if not np.isclose(normalized_thickness, 2.0):
+            raise ValueError("Normalized lamina thicknesses must sum to 2")
         self.laminas = laminas
         self.thickness = thickness
 
     def _compute_average_density(self):
-        """Massa por unidade de área do laminado."""
-        return sum(l.density * l.thickness for l in self.laminas) * self.total_thickness
+        """Return density averaged with normalized lamina thicknesses."""
+        total = sum(lamina.thickness for lamina in self.laminas)
+        return sum(lamina.density * lamina.thickness for lamina in self.laminas) / total
 
     def lamina_index(self, xi1, xi2, xi3):
         """
@@ -23,10 +31,14 @@ class LaminateOrthotropicMaterial:
         """
 
         xi3 = np.asarray(xi3)
+        surface_shape = np.broadcast_shapes(np.shape(xi1), np.shape(xi2))
 
-        # Broadcast de xi3 para shape (xi1.shape + (n,)) se necessário
-        if xi3.shape[:-1] != np.shape(xi1):
-            xi3_exp = np.broadcast_to(xi3, np.shape(xi1) + (xi3.shape[-1],))
+        # A scalar thickness coordinate follows the surface grid. A 1D vector
+        # adds a final through-thickness axis.
+        if xi3.ndim == 0:
+            xi3_exp = np.broadcast_to(xi3, surface_shape)
+        elif xi3.shape[:-1] != surface_shape:
+            xi3_exp = np.broadcast_to(xi3, surface_shape + (xi3.shape[-1],))
         else:
             xi3_exp = xi3
 
@@ -37,7 +49,7 @@ class LaminateOrthotropicMaterial:
             raise ValueError("A espessura total deve ser positiva em todos os pontos.")
 
         # Normaliza xi3 para o intervalo [-1, 1]
-        t_total_exp = t_total[..., np.newaxis]  # shape (..., 1)
+        t_total_exp = t_total if xi3.ndim == 0 else t_total[..., np.newaxis]
         xi3_norm = 2.0 * xi3_exp / t_total_exp
 
         # Limites superiores normalizados de cada lâmina
@@ -96,42 +108,7 @@ class LaminateOrthotropicMaterial:
         shape_out = (6, 6) + np.shape(index)
         C_all = np.zeros(shape_out, dtype=float)
 
-        # Monta as matrizes C para cada lâmina
-        C_laminas = []
-        for lamina in self.laminas:
-            E1, E2, E3 = lamina.E_11, lamina.E_22, lamina.E_33
-            nu12 = lamina.nu_12
-            nu13 = lamina.nu_13
-            nu23 = lamina.nu_23
-
-            G12 = lamina.G_12
-            G13 = lamina.G_13
-            G23 = lamina.G_23
-
-            nu21 = nu12 * E2 / E1
-            nu31 = nu13 * E3 / E1
-            nu32 = nu23 * E3 / E2
-
-            C = np.zeros((6, 6))
-            C[0, 0] = (1 / E1)
-            C[0, 1] = -nu21 / E2
-            C[0, 2] = -nu31 / E3
-
-            C[1, 0] = -nu12 / E1
-            C[1, 1] = 1 / E2
-            C[1, 2] = -nu32 / E3
-
-            C[2, 0] = -nu13 / E1
-            C[2, 1] = -nu23 / E2
-            C[2, 2] = 1 / E3
-
-            C[3, 3] = 1 / G23
-            C[4, 4] = 1 / G13
-            C[5, 5] = 1 / G12
-
-            C_laminas.append(np.linalg.inv(C))
-
-        C_laminas = np.array(C_laminas)  # shape = (n_laminas, 6, 6)
+        C_laminas = np.array([orthotropic_stiffness_matrix(lamina) for lamina in self.laminas])
 
         # Preenche C_all usando os índices de cada ponto
         for i_lam, C in enumerate(C_laminas):

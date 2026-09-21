@@ -1,4 +1,5 @@
 import numpy as np
+from .elasticity import orthotropic_stiffness_matrix
 
 
 class OrthotropicMaterial:
@@ -30,34 +31,4 @@ class OrthotropicMaterial:
         Output: ndarray com shape (6,6) + xi3.shape
         """
 
-        E1, E2, E3 = self.E_11, self.E_22, self.E_33
-        nu12 = self.nu_12
-        nu13 = self.nu_13
-        nu23 = self.nu_23
-
-        nu21 = nu12 * E2 / E1
-        nu31 = nu13 * E3 / E1
-        nu32 = nu23 * E3 / E2
-
-        G12 = E1 / (2 * (1 + nu12))
-        G13 = E1 / (2 * (1 + nu13))
-        G23 = E2 / (2 * (1 + nu23))
-
-        C = np.zeros((6, 6))
-        C[0, 0] = (1 / E1)
-        C[0, 1] = -nu21 / E2
-        C[0, 2] = -nu31 / E3
-
-        C[1, 0] = -nu12 / E1
-        C[1, 1] = 1 / E2
-        C[1, 2] = -nu32 / E3
-
-        C[2, 0] = -nu13 / E1
-        C[2, 1] = -nu23 / E2
-        C[2, 2] = 1 / E3
-
-        C[3, 3] = 1 / G23
-        C[4, 4] = 1 / G13
-        C[5, 5] = 1 / G12
-
-        return np.linalg.inv(C)
+        return orthotropic_stiffness_matrix(self)

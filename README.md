@@ -1,134 +1,84 @@
 # ShellPy
 
-**ShellPy** is a Python library for shell analysis using the Ritz method and associated numerical techniques.
+ShellPy analyzes shells using Ritz approximations, differential geometry and
+energy formulations. Users specify a midsurface, material, thickness,
+displacement basis and loads.
 
-![Python Version](https://img.shields.io/badge/python-3.12-blue?logo=python&logoColor=white)
+## Installation
 
-## 🚀 Installation
-
-> ⚠️
-> **ShellPy requires Python 3.12.** 
-> Compatibility with other versions (older or newer) is not yet guaranteed.
-
-### 1️⃣ Clone the repository
+Python **3.12** is required. From a repository checkout, create and activate an
+isolated environment:
 
 ```bash
-git clone https://github.com/flaviopinho/ShellPy.git
-cd ShellPy
+python -m venv .venv
 ```
 
-### 2️⃣ Create and activate a virtual environment (Optional)
+PowerShell: `.venv\Scripts\Activate.ps1`. Linux/macOS: `source .venv/bin/activate`.
+Then install:
 
-> ⚠️
-> It is strongly recommended to use a virtual environment to avoid dependency conflicts.
-
-#### On Linux / macOS
 ```bash
-python3 -m venv venv
-source venv/bin/activate
-```
-
-#### On Windows
-```bash
-python -m venv venv
-venv\Scripts\activate
-```
-
-After activation, you should see (venv) in your terminal prompt.
-
-### 3️⃣ Install ShellPy using pip
-```bash
-pip install -e .
-```
-
-This will also install all dependencies listed in requirements.txt.
-
-### 4️⃣ Verify installation (optional)
-```bash
+python -m pip install -e .
 python -c "import shellpy; print(shellpy.__version__)"
 ```
 
+Dependencies, including NumPy, SciPy, SymPy, JAX and pytest, are declared in
+`requirements.txt`. Local verification versions are recorded in
+[environment-windows-py312.txt](docs/environment-windows-py312.txt).
 
-If no error is raised, the installation was successful.
-
-
-
-This will also install all dependencies listed in `requirements.txt`.
-
-## 👢 Dependencies
-
-ShellPy requires the following Python packages:
-
-- `numpy~=1.26.4`
-- `scipy~=1.12.0`
-- `sympy~=1.12`
-- `mpmath~=1.3.0`
-- `multipledispatch~=1.0.0`
-- `pandas~=2.2.3`
-- `sparse~=0.15.1`
-- `dill~=0.3.8`
-- `matplotlib~=3.8.3`
-- `pyvista~=0.46.5`
-- `pytest~=9.0.2`
-
-## 📚 Usage
-
-Here is a simple example of using ShellPy:
-
-```python
-from shellpy.numeric_integration import simple_integral
-
-# Example function
-result = simple_integral(lambda x: x**2, (0, 1), 4)
-print("Result:", result)
-```
-
-You can replace this with real functions from your modules (`materiais`, `expansions`, etc.).
-
-## 🧪 Tests
-
-Tests are located in `shellpy/tests`.
-Run tests using `pytest`:
+## Start here
 
 ```bash
-pytest -v
+python -m examples.getting_started.plate_vibration
+python -m pytest -q
 ```
 
-## ⚙️ Project Structure
+The example compares a plate bending frequency with its analytical solution,
+without opening a window. Tests include scientific and JAX comparisons and can
+take several minutes. See the [example guide](examples/README.md) and
+[testing guide](tests/README.md).
 
-```
-ShellPy/
-├───examples
-│   ├───linear_normal_modes
-│   ├───linear_static_analysis
-│   ├───nonlinear_static_analysis
-│   └───paper_results
-│       └───fem_models
-├───shellpy
-│   ├───continuationpy
-│   ├───expansions
-│   ├───fsdt5
-│   ├───fsdt6
-│   ├───fsdt7_eas
-│   ├───fsdt_tensor
-│   ├───materials
-│   ├───numeric_integration
-│   ├───sanders_koiter
-│   ├───shell_loads
-│   └───utils
-├───tests
-├───.gitignore
-├───README.md 
-├───LICENSE 
-├───setup.py 
-├───pyproject.toml 
-└───requirements.txt 
-```
+## Structure
 
-## 📝 License
+| Location | Responsibility |
+|---|---|
+| `shellpy/midsurface_geometry.py`, `mid_surface_domain.py` | Geometry and parametric domain |
+| `shellpy/shell.py`, `thickness.py` | Shell model and thickness |
+| `shellpy/boundary_conditions.py` | Named boundary presets |
+| `shellpy/expansions/` | Ritz bases; shared evaluation in `_tensor_product.py` |
+| `shellpy/materials/` | Materials and shared 3D constitutive law |
+| `shellpy/numeric_integration/` | Quadrature rules and weights |
+| `shellpy/_kinetic_energy.py` | Shared first-order velocity integration |
+| `shellpy/koiter_tensor/`, `sanders_koiter/` | Thin-shell formulations |
+| `shellpy/fsdt_tensor/`, `fsdt5/`, `fsdt6/`, `fsdt7_eas/` | First-order and EAS formulations |
+| `shellpy/fsdt6_jax.py`, `shellpy/fsdt7_eas_jax/` | JAX differentiation and EAS condensation |
+| `shellpy/continuationpy/`, `utils/` | Continuation and visualization |
+| `examples/`, `tests/`, `benchmarks/`, `docs/symbolic/` | Demonstrations, verification, timing and Maple references |
 
-This project is licensed under the MIT License — see the `LICENSE` file for details.
+Historical theory import paths remain available. Quadratic energy coefficients
+and mass matrices remain distinct: if `T = qdot.T @ A @ qdot`, then `M = A + A.T`.
+Constitutive overload registries are isolated by module.
 
-## ✨ Contributing
+## Scientific references
 
-Feel free to open issues or pull requests. Please, include tests for new features.
+- Pinho, Prado and Silva. *Nonlinear static analysis of thin shallow and
+  non-shallow shells using tensor formulation*. Engineering Structures 253
+  (2022), 113674. DOI: 10.1016/j.engstruct.2021.113674.
+- Pinho et al. *A unified Ritz framework for free vibration analysis of shells*.
+  Composite Structures 389 (2026), 120444. DOI: 10.1016/j.compstruct.2026.120444.
+
+[Paper-validation notes](docs/paper-validation.md) map published cases to scripts
+and distinguish completed checks from outstanding reproduction work.
+The [refactoring summary](docs/refactoring-summary.md) records fixed defects,
+shared components, validation, and deliberately unresolved scientific questions.
+The [user validation guide](docs/user-validation-guide.md) maps the main issues
+to article sections, source files, and commands that can be run locally.
+The [nonlinear performance report](docs/nonlinear-performance-report.md) measures
+JAX, quadrature, continuation and plotting costs and prioritizes optimizations.
+
+## Contributing
+
+Include numerical regression tests when changing a formulation. Document units,
+reference provenance and tolerances; assess convergence before changing expected
+results. Performance scripts belong in `benchmarks/`.
+
+Licensed under the MIT License; see [LICENSE](LICENSE).

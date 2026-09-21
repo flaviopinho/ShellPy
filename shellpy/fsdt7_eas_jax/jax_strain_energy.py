@@ -119,7 +119,8 @@ def fsdt7_strain_energy_internal_force_tangent_matrix_jax(shell: Shell, eas_fiel
                                                           n_x=n_integral_default_x,
                                                           n_y=n_integral_default_y,
                                                           n_z=n_integral_default_z,
-                                                          integral_method=gauss_weights_simple_integral):
+                                                          integral_method=gauss_weights_simple_integral,
+                                                          include_jvp=False):
     # ====================================================================
     # --- 1. PRE-PROCESSAMENTO (NumPy - Executado na inicialização) ---
     # ====================================================================
@@ -207,5 +208,13 @@ def fsdt7_strain_energy_internal_force_tangent_matrix_jax(shell: Shell, eas_fiel
             j_C0, j_C1, j_C2, j_C3, j_C4, j_Wxy1,
             j_Christoffel, j_curvature, j_g_contra
         )
+
+    if include_jvp:
+        @jax.jit
+        def get_tangent_product(u_dof, direction):
+            return jax.jvp(get_internal_force, (u_dof,), (direction,))[1]
+
+        return (get_internal_force, get_internal_force_and_tangent_matrix,
+                get_tangent_product)
 
     return get_internal_force, get_internal_force_and_tangent_matrix
