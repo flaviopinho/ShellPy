@@ -13,10 +13,10 @@ import numpy as np
 import psutil
 import scipy.linalg
 
-from examples.composite_structures_submitted_paper.asymmetric_cross_ply_plate_strip_fsdt6_jax import (
+from examples.comstr_d_26_05228.asymmetric_cross_ply_plate_strip_fsdt6_jax import (
     create_shell as create_plate_fsdt6,
 )
-from examples.composite_structures_submitted_paper.asymmetric_cross_ply_plate_strip_fsdt7_eas_jax import (
+from examples.comstr_d_26_05228.asymmetric_cross_ply_plate_strip_fsdt7_eas_jax import (
     create_shell as create_plate_fsdt7,
 )
 from shellpy.fsdt6_jax import fsdt6_strain_energy_internal_force_tangent_matrix_jax

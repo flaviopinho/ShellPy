@@ -8,7 +8,6 @@ def shear_correction_factor(C_local, xi3, Wz, det_shifter_tensor):
     C2 = np.einsum('ijxyz, xyz->ijxy', C_local, xi3 ** 2 * Wz)
 
     shape_xy = np.shape(C0)[2:]
-    shape_xyz = np.shape(xi3)
 
     M = np.zeros((12, 12) + shape_xy)
     M[0:6, 0:6] = C0
@@ -21,38 +20,31 @@ def shear_correction_factor(C_local, xi3, Wz, det_shifter_tensor):
     H_swapped = np.linalg.inv(M_swapped)
     H = np.moveaxis(H_swapped, source=(0, 1), destination=(2, 3))
 
-    Bx1 = np.einsum('jxyz, jxy -> xyz', C_local[0], H[0:6, 6])
-    Bx2 = np.einsum('jxyz, jxy -> xyz', C_local[0], H[6:12, 6])
-
-    By1 = np.einsum('jxyz, jxy -> xyz', C_local[1], H[0:6, 7])
-    By2 = np.einsum('jxyz, jxy -> xyz', C_local[1], H[6:12, 7])
-
-    aux_x = (Bx1 + xi3 * Bx2) * Wz
-    aux_y = (By1 + xi3 * By2) * Wz
-
-    tau_xz = np.zeros(shape_xyz)
-    tau_xz[:, :, 0] = aux_x[:, :, 0] / 2
-
-    tau_yz = np.zeros(shape_xyz)
-    tau_yz[:, :, 0] = aux_y[:, :, 0] / 2
-
-    for i in range(1, shape_xyz[-1]):
-        tau_xz[:, :, i] = tau_xz[:, :, i - 1] + aux_x[:, :, i - 1] / 2 + aux_x[:, :, i] / 2
-        tau_yz[:, :, i] = tau_yz[:, :, i - 1] + aux_y[:, :, i - 1] / 2 + aux_y[:, :, i] / 2
-
+    # Local transverse shear block in Voigt order (yz, xz).
     Cs = C_local[3:5, 3:5]
+    C44, C45, C55 = Cs[0, 0], Cs[0, 1], Cs[1, 1]
+    det_shear = C44 * C55 - C45 ** 2
+    volume_weights = Wz * det_shifter_tensor
 
-    Ux = 0.5 * np.einsum('xyz, xyz -> xy', tau_xz ** 2 / Cs[1, 1], Wz * det_shifter_tensor)
-    Uy = 0.5 * np.einsum('xyz, xyz -> xy', tau_yz ** 2 / Cs[0, 0], Wz * det_shifter_tensor)
+    def stress_profile(row, moment_column):
+        # Integrate the in-plane stress gradient from the lower face.
+        membrane = np.einsum('jxyz,jxy->xyz', C_local[row], H[:6, moment_column])
+        bending = np.einsum('jxyz,jxy->xyz', C_local[row], H[6:, moment_column])
+        increment = (membrane + xi3 * bending) * Wz
+        return -(np.cumsum(increment, axis=-1) - 0.5 * increment)
 
-    Cs_integral = np.einsum('abxyz, xyz -> abxy', Cs, Wz * det_shifter_tensor)
+    def shear_energy(tau_yz, tau_xz):
+        # Twice the complementary energy density: tau.T @ inv(Cs) @ tau.
+        twice_density = (C55 * tau_yz ** 2 - 2 * C45 * tau_yz * tau_xz
+                         + C44 * tau_xz ** 2) / det_shear
+        return 0.5 * np.einsum('xyz,xyz->xy', twice_density, volume_weights)
 
-    """
-    Ux = 0.5 * np.einsum('xyz, xyz -> xy', tau_xz ** 2 / Cs[1, 1], Wz)
-    Uy = 0.5 * np.einsum('xyz, xyz -> xy', tau_yz ** 2 / Cs[0, 0], Wz)
+    # Unit Qx: gradients of sigma_xy and sigma_xx under Mxx.
+    Ux = shear_energy(stress_profile(5, 6), stress_profile(0, 6))
+    # Unit Qy: gradients of sigma_yy and sigma_xy under Myy.
+    Uy = shear_energy(stress_profile(1, 7), stress_profile(5, 7))
 
-    Cs_integral = np.einsum('abxyz, xyz -> abxy', Cs, Wz)
-    """
+    Cs_integral = np.einsum('abxyz,xyz->abxy', Cs, volume_weights)
 
     Delta = Cs_integral[0, 0] * Cs_integral[1, 1] - Cs_integral[0, 1] ** 2
 

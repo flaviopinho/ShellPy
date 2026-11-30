@@ -4,7 +4,7 @@ from pathlib import Path
 
 
 EXAMPLE_DIRECTORY = (
-    Path(__file__).parents[1] / "examples" / "composite_structures_submitted_paper"
+    Path(__file__).parents[1] / "examples" / "comstr_d_26_05228"
 )
 
 

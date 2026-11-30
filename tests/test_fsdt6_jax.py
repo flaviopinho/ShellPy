@@ -2,7 +2,7 @@ import jax
 import numpy as np
 import pytest
 
-from examples.composite_structures_submitted_paper.asymmetric_cross_ply_plate_strip_fsdt6_jax import create_shell
+from examples.comstr_d_26_05228.asymmetric_cross_ply_plate_strip_fsdt6_jax import create_shell
 from shellpy.fsdt6.strain_energy import strain_energy
 from shellpy.fsdt6_jax import fsdt6_strain_energy_internal_force_tangent_matrix_jax
 from shellpy.tensor_derivatives import tensor_derivative

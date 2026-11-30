@@ -23,7 +23,7 @@ class _FlatGeometry:
 
 
 def test_all_nonlinear_examples_use_the_shared_plotter():
-    examples = Path(__file__).parents[1] / "examples" / "composite_structures_submitted_paper"
+    examples = Path(__file__).parents[1] / "examples" / "comstr_d_26_05228"
     for script in examples.glob("*.py"):
         source = script.read_text(encoding="utf-8")
         assert "NonlinearAnalysisPlotter" in source, script.name
@@ -32,7 +32,7 @@ def test_all_nonlinear_examples_use_the_shared_plotter():
 
 def test_all_main_nonlinear_examples_default_to_physical_deformation_scale():
     """Normalized equilibrium coordinates must not scale the 3D geometry."""
-    examples = Path(__file__).parents[1] / "examples" / "composite_structures_submitted_paper"
+    examples = Path(__file__).parents[1] / "examples" / "comstr_d_26_05228"
     for script in examples.glob("*_jax.py"):
         source = script.read_text(encoding="utf-8")
         assert "DEFORMATION_SCALE = 1.0" in source, script.name

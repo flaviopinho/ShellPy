@@ -120,7 +120,8 @@ def fsdt7_strain_energy_internal_force_tangent_matrix_jax(shell: Shell, eas_fiel
                                                           n_y=n_integral_default_y,
                                                           n_z=n_integral_default_z,
                                                           integral_method=gauss_weights_simple_integral,
-                                                          include_jvp=False):
+                                                          include_jvp=False,
+                                                          shear_correction_factors=None):
     # ====================================================================
     # --- 1. PRE-PROCESSAMENTO (NumPy - Executado na inicialização) ---
     # ====================================================================
@@ -142,7 +143,20 @@ def fsdt7_strain_energy_internal_force_tangent_matrix_jax(shell: Shell, eas_fiel
     if C_material.ndim == 2:
         C_material = np.einsum('ij, xyz->ijxyz', C_material, xi3 ** 0)
 
-    kappa_x, kappa_y, kappa_xy = shear_correction_factor(C_material, xi3, Wz, det_shifter_tensor)
+    if shear_correction_factors is None:
+        kappa_x, kappa_y, kappa_xy = shear_correction_factor(
+            C_material, xi3, Wz, det_shifter_tensor
+        )
+    else:
+        if len(shear_correction_factors) != 3:
+            raise ValueError(
+                "shear_correction_factors must contain kappa_x, kappa_y, "
+                "and kappa_xy"
+            )
+        kappa_x, kappa_y, kappa_xy = (
+            np.full(n_xy, float(value))
+            for value in shear_correction_factors
+        )
     C_material[4, 4] = np.einsum('xyz, xy->xyz', C_material[4, 4], kappa_x)
     C_material[3, 3] = np.einsum('xyz, xy->xyz', C_material[3, 3], kappa_y)
     C_material[3, 4] = np.einsum('xyz, xy->xyz', C_material[3, 4], kappa_xy)

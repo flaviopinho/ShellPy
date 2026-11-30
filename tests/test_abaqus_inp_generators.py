@@ -5,22 +5,22 @@ import math
 import numpy as np
 import pytest
 
-from examples.composite_structures_submitted_paper.fem.abaqus.generate_clamped_laminated_cylindrical_panel_s4r import (
+from examples.comstr_d_26_05228.fem.abaqus.generate_clamped_laminated_cylindrical_panel_s4r import (
     create_model as create_panel_model,
 )
-from examples.composite_structures_submitted_paper.fem.abaqus.generate_pinched_laminated_hemisphere_with_hole_s4r import (
+from examples.comstr_d_26_05228.fem.abaqus.generate_pinched_laminated_hemisphere_with_hole_s4r import (
     create_model as create_hemisphere_model,
 )
-from examples.composite_structures_submitted_paper.fem.abaqus.generate_clamped_laminated_cylindrical_panel_c3d20 import (
+from examples.comstr_d_26_05228.fem.abaqus.generate_clamped_laminated_cylindrical_panel_c3d20 import (
     create_model as create_panel_solid_model,
 )
-from examples.composite_structures_submitted_paper.fem.abaqus.generate_pinched_laminated_hemisphere_with_hole_c3d20 import (
+from examples.comstr_d_26_05228.fem.abaqus.generate_pinched_laminated_hemisphere_with_hole_c3d20 import (
     create_model as create_hemisphere_solid_model,
 )
-from examples.composite_structures_submitted_paper.fem.abaqus.generate_clamped_semicylindrical_shell_s4r import (
+from examples.comstr_d_26_05228.fem.abaqus.generate_clamped_semicylindrical_shell_s4r import (
     create_model as create_semicylinder_model,
 )
-from examples.composite_structures_submitted_paper.fem.abaqus.generate_clamped_semicylindrical_shell_c3d20 import (
+from examples.comstr_d_26_05228.fem.abaqus.generate_clamped_semicylindrical_shell_c3d20 import (
     create_model as create_semicylinder_solid_model,
 )
 
@@ -310,11 +310,11 @@ def test_single_ply_solid_requires_two_thickness_elements():
         create_semicylinder_solid_model(2, 2, elements_through_thickness=1)
 
 
-def test_semicylinder_load_must_coincide_with_a_mesh_node():
+def test_semicylinder_load_must_coincide_with_a_mesh_node(tmp_path):
     with pytest.raises(ValueError, match="must be even"):
         create_semicylinder_model(2, 3)
-    with pytest.raises(ValueError, match="must be even"):
-        create_semicylinder_solid_model(2, 3)
+    with pytest.raises(ValueError, match="does not coincide with a mesh node"):
+        create_semicylinder_solid_model(2, 3).write(tmp_path / "invalid.inp")
 
 
 def test_c3d20r_can_be_selected_explicitly(tmp_path):
