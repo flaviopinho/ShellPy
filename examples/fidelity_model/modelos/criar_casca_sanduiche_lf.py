@@ -25,8 +25,9 @@ def criar_casca_parabolica(params, fidelidade="HF"):
     Ei = params["Ei_GPa"] * 1e9  # Módulo do 1/3 central (Pa)
     Ee = params["Ee_Ei"] * Ei  # Módulo das bordas (Pa)
     nu = params["nu"]
-    gamma = params["gamma"]  # Peso específico (N/m³)
-    rho = gamma / 9.81  # Massa específica (kg/m³) - assumindo g=9.81 m/s²
+    rho = params["rho"]  # Massa específica (kg/m³)
+    g = 10  # Aceleração da gravidade (m/s²)
+    gamma = rho * g  # Peso específico (N/m³)
 
     # 2. Definição do Domínio e Geometria (Paraboloide de Revolução)
     # xi1_ atua como a coordenada radial 'r' (de 0 a L/2)
@@ -75,16 +76,29 @@ def criar_casca_parabolica(params, fidelidade="HF"):
         G_12=Gi, G_13=Gi, G_23=Gi,
         density=rho, angle=angle, thickness=2/3
     )
-    material = LaminateOrthotropicMaterial([L1, L2, L1], thickness)
+    if fidelidade == "HF":
+
+        material = LaminateOrthotropicMaterial(
+            [L1, L2, L1],
+            thickness
+        )
+
+    else:  # LF
+
+        material = IsotropicHomogeneousLinearElasticMaterial(
+            Ei,
+            nu,
+            rho
+        )
 
     # 4. Definição da Fidelidade (Graus de Liberdade e Integração)
     if fidelidade == "HF":
-        n_modos = 15
-        n_modos_c = 15
-        integral_x, integral_y, integral_z = 30, 30, 10
+        n_modos = 30
+        n_modos_c = 1
+        integral_x, integral_y, integral_z = 30, 30, 9
     else:  # "LF"
         n_modos = 10
-        n_modos_c = 10
+        n_modos_c = 1
         integral_x, integral_y, integral_z = 10, 10, 5
 
     expansion_size = {

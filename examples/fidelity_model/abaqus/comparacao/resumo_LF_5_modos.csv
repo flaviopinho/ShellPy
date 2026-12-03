@@ -1,0 +1,9 @@
+SampleID,modos_radiais,metrica,abaqus,shellpy,diferenca_percentual,unidade,observacao
+273,5,max_abs_Uz,-0.00030473264632746577,-0.00035954946905637504,17.988496929863924,m,Maximos nas amostras dos aneis nodais; podem ocorrer em raios distintos
+273,5,Uz_r_0.01m,-0.00030473264632746577,-0.00035371084748055527,16.07251528294002,m,Mesmo raio r=0.01 m
+273,5,M11_N_ultimo_centroide,645.0162692599827,254.55397849412807,60.53526234521589,N.m/m,Mesmo raio r/R=0.98959087; sem extrapolacao
+273,5,M22_N_ultimo_centroide,125.19097730848524,47.872483281620475,61.76043648604399,N.m/m,Mesmo raio r/R=0.98959087; sem extrapolacao
+413,5,max_abs_Uz,-0.0011684297351166606,-0.0011637425055736207,0.4011563042404026,m,Maximos nas amostras dos aneis nodais; podem ocorrer em raios distintos
+413,5,Uz_r_0.01m,-0.0011684297351166606,-0.0011637425055736207,0.4011563042404026,m,Mesmo raio r=0.01 m
+413,5,M11_N_ultimo_centroide,-367.5287509494358,116.64509428653275,131.73767874899687,N.m/m,Mesmo raio r/R=0.98958637; sem extrapolacao
+413,5,M22_N_ultimo_centroide,-61.850257873535156,28.017696629526824,145.29923979753556,N.m/m,Mesmo raio r/R=0.98958637; sem extrapolacao
