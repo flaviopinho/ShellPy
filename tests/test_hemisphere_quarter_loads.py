@@ -3,10 +3,10 @@
 import numpy as np
 import pytest
 
-from examples.composite_structures_submitted_paper.pinched_laminated_hemisphere_with_hole_fsdt6_jax import (
+from examples.comstr_d_26_05228.pinched_laminated_hemisphere_with_hole_fsdt6_jax import (
     quarter_model_point_loads as fsdt6_loads,
 )
-from examples.composite_structures_submitted_paper.pinched_laminated_hemisphere_with_hole_fsdt7_eas_jax import (
+from examples.comstr_d_26_05228.pinched_laminated_hemisphere_with_hole_fsdt7_eas_jax import (
     quarter_model_point_loads as fsdt7_loads,
 )
 

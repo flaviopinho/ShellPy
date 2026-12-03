@@ -31,8 +31,20 @@ htmlcov/
 .DS_Store
 Thumbs.db
 
-# Long-running example output (reference curves remain tracked)
-examples/**/results/
+# Local review and rendering artifacts
+tmp/
+
+# Generated output (article equilibrium paths are retained)
+examples/**/results/*
+!examples/**/results/README.md
+examples/**/postprocessing/generated/
+
+# Retain the article data used by the postprocessors.
+!examples/comstr_d_26_05228/results/*
+examples/comstr_d_26_05228/results/checkpoints/
+examples/comstr_d_26_05228/results/**/*.npz
+examples/comstr_d_26_05228/results/**/*.log
+examples/comstr_d_26_05228/results/**/*.tmp
 
 # Fidelity-model local history and Abaqus execution outputs
 examples/fidelity_model/legacy/
@@ -41,3 +53,4 @@ examples/fidelity_model/abaqus/**/*.lck
 examples/fidelity_model/abaqus/**/*.dat
 examples/fidelity_model/abaqus/**/*.msg
 examples/fidelity_model/abaqus/**/*.sta
+examples/fidelity_model/abaqus/**/*.com

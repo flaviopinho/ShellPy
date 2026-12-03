@@ -5,16 +5,16 @@ from pathlib import Path
 
 import numpy as np
 
-from examples.composite_structures_submitted_paper.postprocessing.comparison_plotting import (
+from examples.comstr_d_26_05228.postprocessing.comparison_plotting import (
     curve_from_jsonl,
 )
-from examples.composite_structures_submitted_paper.postprocessing.semicylindrical_shell_reference_curves import (
+from examples.comstr_d_26_05228.postprocessing.semicylindrical_shell_reference_curves import (
     load_clamped_semicylindrical_shell_reference_curves,
 )
 
 
 ANALYSIS_DIRECTORY = (
-    Path(__file__).parents[1] / "examples" / "composite_structures_submitted_paper"
+    Path(__file__).parents[1] / "examples" / "comstr_d_26_05228"
 )
 REFERENCE_DIRECTORY = ANALYSIS_DIRECTORY / "references"
 POSTPROCESSING_DIRECTORY = ANALYSIS_DIRECTORY / "postprocessing"
@@ -65,16 +65,16 @@ def test_imported_panel_s4r_path_is_complete_and_unscaled():
 
 
 def test_semicylinder_reference_paths_are_loaded_without_scaling():
-    published_s4r, c3d20 = (
+    published, c3d20 = (
         load_clamped_semicylindrical_shell_reference_curves()
     )
 
-    assert published_s4r.label == "Sze, Liu, and Lo (2004), Abaqus S4R"
+    assert published.label == "Sze, Liu, and Lo (2004)"
     assert c3d20.label == "Abaqus C3D20 (this work)"
-    assert c3d20.x.size == 1715
+    assert c3d20.x.size == 1547
     np.testing.assert_allclose((c3d20.x[0], c3d20.y[0]), (0.0, 0.0))
     np.testing.assert_allclose(
-        (c3d20.x[-1], c3d20.y[-1]), (1.67017591, 2.000447035)
+        (c3d20.x[-1], c3d20.y[-1]), (1.583339334, 1599.924207)
     )
 
 

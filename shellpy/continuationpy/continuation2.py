@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 import time
+import warnings
 
 import numpy as np
 import scipy.linalg
@@ -66,6 +67,7 @@ class Continuation2:
             'determine_bifurcation': False,
             'determine_branch_point': False,
             'plot_real_time': False,
+            'step_offset': 0,
         }
 
         self.branches = {}
@@ -133,7 +135,7 @@ class Continuation2:
 
         print(f"Reference load norm: {self.ref_load_norm}")
 
-        cont = 0
+        cont = int(self.parameters.get('step_offset', 0))
         while cont < self.parameters['cont_max']:
             self._process_gui_events()
             if h < self.parameters['h_min']:
@@ -241,6 +243,17 @@ class Continuation2:
             self.save_results(branch_name, u, t_u, stability_u, "PR", cont)
             h = self.step_size_adjustment(i, h)
 
+            checkpoint = self.model.get('checkpoint_function')
+            if checkpoint is not None:
+                checkpoint(
+                    state=u,
+                    tangent=t_u,
+                    direction=w,
+                    next_step=h,
+                    point_index=cont,
+                    branch_name=branch_name,
+                )
+
             if self.check_solution_boundary(u):
                 print("-------- Solution boundary reached. Stopping continuation. --------")
                 break
@@ -280,9 +293,21 @@ class Continuation2:
         bordered = np.vstack((jacobian, reference))
         right_hand_side = np.zeros(bordered.shape[0])
         right_hand_side[-1] = 1.0
+        scales = np.max(np.abs(bordered), axis=1)
+        scales[scales == 0] = 1.0
+        bordered_scaled = bordered / scales[:, np.newaxis]
+        right_hand_side_scaled = right_hand_side / scales
         try:
-            tangent = scipy.linalg.solve(bordered, right_hand_side)
-        except (scipy.linalg.LinAlgError, ValueError):
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", scipy.linalg.LinAlgWarning)
+                tangent = scipy.linalg.solve(
+                    bordered_scaled, right_hand_side_scaled
+                )
+        except (
+            scipy.linalg.LinAlgError,
+            scipy.linalg.LinAlgWarning,
+            ValueError,
+        ):
             return None
         norm = np.linalg.norm(tangent)
         if not np.isfinite(norm) or norm == 0:

@@ -10,12 +10,12 @@ from examples.EngineeringStructures113674.shallow_spherical_panel_jax import (
     residual_and_jacobian1 as engineering_evaluate,
     residuo1 as engineering_residual,
 )
-from examples.composite_structures_submitted_paper.asymmetric_cross_ply_plate_strip_fsdt6_jax import (
+from examples.comstr_d_26_05228.asymmetric_cross_ply_plate_strip_fsdt6_jax import (
     jacobian as plate_jacobian,
     residual as plate_residual,
     residual_and_jacobian as plate_evaluate,
 )
-from examples.composite_structures_submitted_paper.pinched_laminated_hemisphere_with_hole_fsdt6_jax import (
+from examples.comstr_d_26_05228.pinched_laminated_hemisphere_with_hole_fsdt6_jax import (
     jacobian as hemisphere_jacobian,
     residual as hemisphere_residual,
     residual_and_jacobian as hemisphere_evaluate,

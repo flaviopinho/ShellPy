@@ -15,6 +15,11 @@ class EnrichedCosineExpansion(TensorProductExpansion):
     def _determine_equations(self):
 
         cosine_set_functions = {}
+        # Fields with the same family, domain, boundary conditions, and mode
+        # count share the same functions. Reusing them avoids repeated
+        # symbolic differentiation and lambdification without changing the
+        # approximation basis.
+        reusable_sets = {}
         for field_, bc in self._boundary_conditions.items():
 
             maximum_modes = [t for t in self._mapping if t[0] == field_]
@@ -31,6 +36,12 @@ class EnrichedCosineExpansion(TensorProductExpansion):
                 else:
                     maximum_mode = maximum_modes_xi2
 
+                family = "C1" if field_ == "u3" else "C0"
+                cache_key = (direction, BC, maximum_mode, family)
+                if cache_key in reusable_sets:
+                    cosine_set_functions[(field_, direction)] = reusable_sets[cache_key]
+                    continue
+
                 if BC == ("O", "O"):
                     if maximum_mode != 1:
                         raise ValueError("expansion_size must be 1 when BC is ('O', 'O')")
@@ -44,6 +55,8 @@ class EnrichedCosineExpansion(TensorProductExpansion):
                         cosine_set_functions[(field_, direction)] = EnrichedCosineExpansion._generate_set_C1(BC, self._edges[direction], 3, maximum_mode+5)
                     else:
                         cosine_set_functions[(field_, direction)] = EnrichedCosineExpansion._generate_set_C0(BC, self._edges[direction], 3, maximum_mode+5)
+
+                reusable_sets[cache_key] = cosine_set_functions[(field_, direction)]
 
         equations = lambda xi1, xi2, field, i, j, derivative1, derivative2: (
                 cosine_set_functions[field, "xi1"][(i - 1, derivative1)](xi1)

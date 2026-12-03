@@ -23,7 +23,7 @@ analytical value. It is also exercised by `tests/test_plate_vibration.py`.
 | `visualization` | Standalone scripts used to render shell geometries |
 | `linear_normal_modes` | General free-vibration studies |
 | `linear_static_analysis` | Linear static response |
-| `composite_structures_submitted_paper` | Nonlinear equilibrium and continuation |
+| `comstr_d_26_05228` | Reproducibility package for manuscript COMSTR-D-26-05228 |
 | `linear_buckling` | Buckling experiments |
 | `EngineeringStructures113674` | Candidates for reproducing the first published article |
 | `CompositeStructures120444` | Candidates for reproducing the second published article |
@@ -56,10 +56,14 @@ filename convention `<benchmark>_<theory>_jax.py`. Reference curves, calculated
 results, postprocessing scripts, and older NumPy implementations are stored in
 separate subdirectories.
 
-See the [composite structures submitted-paper guide](composite_structures_submitted_paper/README.md)
+See the [COMSTR-D-26-05228 reproducibility guide](comstr_d_26_05228/README.md)
 for the complete Section 3.1–3.5 mapping, run commands, theory names, and
 benchmark references. Scientific validation checkpoints remain in
 [paper validation](../docs/paper-validation.md).
+
+> Para modificar o código da versão em correção do artigo, usar diretamente a
+> pasta [comstr_d_26_05228](comstr_d_26_05228/). Ela é a árvore canônica do
+> artigo no `master`.
 
 ## Reusable nonlinear plots
 
@@ -132,14 +136,14 @@ For example, the default low-risk configuration is run directly after checking
 the constants in the script:
 
 ```bash
-python -m examples.composite_structures_submitted_paper.asymmetric_cross_ply_plate_strip_fsdt7_eas_jax
+python -m examples.comstr_d_26_05228.asymmetric_cross_ply_plate_strip_fsdt7_eas_jax
 ```
 
 The legacy tangent calculation can be selected by changing `TANGENT_METHOD` to
 `"qr"` in that script for a direct comparison:
 
 ```bash
-python -m examples.composite_structures_submitted_paper.asymmetric_cross_ply_plate_strip_fsdt7_eas_jax
+python -m examples.comstr_d_26_05228.asymmetric_cross_ply_plate_strip_fsdt7_eas_jax
 ```
 
 ## Matrix-free Newton-Krylov continuation

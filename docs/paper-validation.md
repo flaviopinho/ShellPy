@@ -54,7 +54,7 @@ Esses testes verificam propriedades locais e um caso analítico completo. Não s
 O manuscrito fornecido, *Geometrically Nonlinear Analysis of Laminated Composite
 Shells Under Large Deformations Using a 7-Parameter Ritz Formulation*, possui
 cinco exemplos. Todos estão identificados nos cabeçalhos dos arquivos em
-`examples/composite_structures_submitted_paper`.
+`examples/comstr_d_26_05228`.
 
 | Caso | Dados conferidos no manuscrito | Scripts |
 |---|---|---|

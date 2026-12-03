@@ -37,6 +37,14 @@ without opening a window. Tests include scientific and JAX comparisons and can
 take several minutes. See the [example guide](examples/README.md) and
 [testing guide](tests/README.md).
 
+## Código reproduzível do artigo em correção
+
+O código, os dados de referência e os scripts que devem ser usados e alterados
+para a versão em correção do artigo estão em
+[examples/comstr_d_26_05228](examples/comstr_d_26_05228/). Esse é o ponto de
+entrada canônico no `master`; o guia da pasta informa quais scripts reproduzem
+cada caso e como executá-los.
+
 ## Structure
 
 | Location | Responsibility |
